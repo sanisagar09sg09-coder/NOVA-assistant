@@ -1,0 +1,455 @@
+# NOVA Assistant Core Setup & Execution Bundle
+# Run this script to generate all assets and spin up the server in any Google Colab environment.
+
+import os
+import http.server
+import socketserver
+import threading
+import json
+import portpicker
+from google.colab import userdata
+from google.colab import output
+from google import genai
+from google.genai import types
+
+# 1. Recreate index.html
+html_code = """<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NOVA — Personal Desktop Assistant</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-shell">
+        <header class="topbar">
+            <div class="brand">
+                <span class="status-dot pulsing"></span>
+                <span class="brand-title">NOVA // CORE v2.5</span>
+            </div>
+            <div class="system-indicators">
+                <span class="indicator">MEM: 24%</span>
+                <span class="indicator">CPU: 12%</span>
+                <span class="indicator" id="clock">00:00:00 AM</span>
+            </div>
+        </header>
+
+        <main class="main-container">
+            <section class="left-panel">
+                <div class="panel-header">[ SYSTEM CORE ]</div>
+                <div class="core-wrapper">
+                    <div class="orb-container">
+                        <div class="orb-ring ring-1"></div>
+                        <div class="orb-ring ring-2"></div>
+                        <div class="orb-ring ring-3"></div>
+                        <div class="core-orb" id="assistantOrb"></div>
+                    </div>
+                </div>
+                <div class="system-status-log">
+                    <div class="log-line">⚡ STABLE CONNECTION ESTABLISHED</div>
+                    <div class="log-line">🔊 AUDIO DECK READIED</div>
+                    <div class="log-line">🤖 CORE INTELLECT ONLINE</div>
+                </div>
+            </section>
+
+            <section class="right-panel">
+                <div class="panel-header">[ COMM-LINK ]</div>
+                <div class="chat-terminal" id="chatTerminal">
+                    <div class="message system-msg">
+                        <strong>[SYSTEM]:</strong> Hello! Main aapki help ke liye active hoon. Ask me anything!
+                    </div>
+                </div>
+                <div class="terminal-input-bar">
+                    <input type="text" id="userInput" placeholder="Enter query or command..." autocomplete="off">
+                    <button id="sendBtn">RUN</button>
+                </div>
+            </section>
+        </main>
+
+        <footer class="statusbar">
+            <span>SECURE SYSTEM BRIDGE // ENCRYPTED LOCALHOST LINK</span>
+            <span>WHITNEY CONFIGURATION</span>
+        </footer>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>"""
+
+with open('/content/index.html', 'w', encoding='utf-8') as f:
+    f.write(html_code)
+print("✔ index.html successfully generated!")
+
+# 2. Recreate styles.css
+css_code = """:root {
+    --bg: #050914;
+    --panel-bg: rgba(9, 19, 37, 0.45);
+    --cyan: #00f0ff;
+    --cyan-dim: rgba(0, 240, 255, 0.15);
+    --magenta: #ff007f;
+    --text: #c0caf5;
+    --line: rgba(56, 117, 184, 0.15);
+    --mono: 'Courier New', Courier, monospace;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body, html {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+}
+
+.app-shell {
+    position: relative;
+    height: 100vh;
+    width: 100vw;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--line);
+}
+
+.topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--line);
+    background: rgba(5, 9, 20, 0.85);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    background-color: var(--cyan);
+    border-radius: 50%;
+    box-shadow: 0 0 8px var(--cyan);
+}
+
+.pulsing {
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0% { opacity: 0.3; }
+    50% { opacity: 1; }
+    100% { opacity: 0.3; }
+}
+
+.brand-title {
+    color: var(--cyan);
+    font-weight: bold;
+    letter-spacing: 2px;
+}
+
+.system-indicators {
+    display: flex;
+    gap: 15px;
+    font-size: 12px;
+    color: rgba(0, 240, 255, 0.7);
+}
+
+.main-container {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+}
+
+.left-panel {
+    width: 35%;
+    border-right: 1px solid var(--line);
+    background: var(--panel-bg);
+    display: flex;
+    flex-direction: column;
+}
+
+.right-panel {
+    width: 65%;
+    background: var(--panel-bg);
+    display: flex;
+    flex-direction: column;
+}
+
+.panel-header {
+    padding: 8px 15px;
+    border-bottom: 1px solid var(--line);
+    font-size: 12px;
+    letter-spacing: 1px;
+    color: var(--cyan);
+    background: rgba(0, 0, 0, 0.2);
+}
+
+.core-wrapper {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.orb-container {
+    position: relative;
+    width: 180px;
+    height: 180px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.core-orb {
+    width: 80px;
+    height: 80px;
+    background: radial-gradient(circle, var(--cyan) 0%, rgba(0,240,255,0.2) 70%);
+    border-radius: 50%;
+    box-shadow: 0 0 25px var(--cyan);
+    z-index: 10;
+}
+
+.orb-ring {
+    position: absolute;
+    border: 1px dashed var(--cyan);
+    border-radius: 50%;
+    opacity: 0.45;
+}
+
+.ring-1 { width: 120px; height: 120px; animation: spin 8s linear infinite; }
+.ring-2 { width: 150px; height: 150px; animation: spin-reverse 12s linear infinite; }
+.ring-3 { width: 180px; height: 180px; animation: spin 20s linear infinite; }
+
+@keyframes spin {
+    100% { transform: rotate(360deg); }
+}
+@keyframes spin-reverse {
+    100% { transform: rotate(-360deg); }
+}
+
+.system-status-log {
+    padding: 15px;
+    font-size: 11px;
+    color: rgba(192, 202, 245, 0.6);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.log-line {
+    border-left: 2px solid var(--cyan);
+    padding-left: 8px;
+}
+
+.chat-terminal {
+    flex: 1;
+    padding: 20px;
+    overflow-y: auto;
+    display: flex; 
+    flex-direction: column;
+    gap: 15px;
+    background: rgba(5, 9, 20, 0.4);
+}
+
+.message {
+    padding: 10px 15px;
+    border-radius: 4px;
+    font-size: 14px;
+    line-height: 1.4;
+    max-width: 85%;
+}
+
+.system-msg {
+    background: var(--cyan-dim);
+    border-left: 3px solid var(--cyan);
+    color: var(--cyan);
+    align-self: flex-start;
+}
+
+.message strong {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.terminal-input-bar {
+    display: flex;
+    padding: 15px;
+    border-top: 1px solid var(--line);
+    gap: 10px;
+    background: rgba(5, 9, 20, 0.8);
+}
+
+.terminal-input-bar input {
+    flex: 1;
+    background: rgba(0,0,0,0.5);
+    border: 1px solid var(--line);
+    color: var(--cyan);
+    padding: 10px 15px;
+    font-family: var(--mono);
+    border-radius: 4px;
+    outline: none;
+}
+
+.terminal-input-bar button {
+    background: var(--cyan-dim);
+    border: 1px solid var(--cyan);
+    color: var(--cyan);
+    padding: 10px 20px;
+    cursor: pointer;
+    font-family: var(--mono);
+    border-radius: 4px;
+    font-weight: bold;
+    transition: 0.2s;
+}
+
+.terminal-input-bar button:hover {
+    background: var(--cyan);
+    color: var(--bg);
+    box-shadow: 0 0 10px var(--cyan);
+}
+
+.statusbar {
+    display: flex;
+    justify-content: space-between;
+    padding: 5px 20px;
+    font-size: 10px;
+    border-top: 1px solid var(--line);
+    color: rgba(192, 202, 245, 0.4);
+}
+"""
+
+with open('/content/styles.css', 'w', encoding='utf-8') as f:
+    f.write(css_code)
+print("✔ styles.css successfully generated!")
+
+# 3. Recreate app.js
+js_code = """const $ = (sel) => document.querySelector(sel);
+
+const updateClock = () => {
+    const now = new Date();
+    if ($('#clock')) $('#clock').textContent = now.toLocaleTimeString();
+};
+setInterval(updateClock, 1000);
+updateClock();
+
+const speakText = (text) => {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'hi-IN';
+    utterance.pitch = 1.05;
+    utterance.rate = 0.95;
+    window.speechSynthesis.speak(utterance);
+};
+
+const printMessage = (sender, text, isSystem = false) => {
+    const terminal = $('#chatTerminal');
+    if (!terminal) return;
+    const msg = document.createElement('div');
+    msg.className = `message ${isSystem ? 'system-msg' : ''}`;
+    msg.innerHTML = `<strong>[\${sender.toUpperCase()}]:</strong> \${text}`;
+    terminal.appendChild(msg);
+    terminal.scrollTop = terminal.scrollHeight;
+};
+
+const askStonicAIBackend = async (promptText) => {
+    try {
+        const response = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ prompt: promptText })
+        });
+        const result = await response.json();
+        return result;
+    } catch (e) {
+        console.error('API Error:', e);
+        return { reply: 'Sorry, backend se connect on me problem hai.' };
+    }
+};
+
+const handleSend = async () => {
+    const val = $('#userInput').value.trim();
+    if (!val) return;
+    printMessage('user', val);
+    $('#userInput').value = '';
+
+    printMessage('nova', 'Thinking...', true);
+    const responseObj = await askStonicAIBackend(val);
+    
+    const terminal = $('#chatTerminal');
+    if (terminal && terminal.lastChild) terminal.removeChild(terminal.lastChild);
+    
+    printMessage('nova', responseObj.reply, true);
+    speakText(responseObj.reply);
+};
+
+$('#sendBtn').addEventListener('click', handleSend);
+$('#userInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') handleSend(); });
+console.log('NOVA Ready!');"""
+
+with open('/content/app.js', 'w', encoding='utf-8') as f:
+    f.write(js_code)
+print("✔ app.js successfully generated!")
+
+# 4. Start secure Backend Gateway server
+try:
+    api_key = userdata.get('GEMINI_API_KEY')
+    client = genai.Client(api_key=api_key)
+    print("✔ Gemini API safely configured.")
+except Exception:
+    client = None
+    print("⚠ Gemini credentials missing or failed.")
+
+PORT_BRIDGE = portpicker.pick_unused_port()
+
+class MicroHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args): pass
+    def do_POST(self):
+        if self.path == '/api/chat':
+            content_length = int(self.headers['Content-Length'])
+            post_data = self.rfile.read(content_length).decode('utf-8')
+            data = json.loads(post_data)
+            user_prompt = data.get('prompt', '')
+            try:
+                response = client.models.generate_content(
+                    model='gemini-3.5-flash-lite',
+                    contents=user_prompt,
+                    config=types.GenerateContentConfig(
+                        system_instruction="You are NOVA, a highly intelligent cinematic AI desktop assistant. Respond in an extremely friendly, cool, and supportive Hinglish manner.",
+                        temperature=0.7
+                    )
+                )
+                reply_text = response.text
+            except Exception as e:
+                reply_text = f"Error: {str(e)}"
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.end_headers()
+            self.wfile.write(json.dumps({'reply': reply_text}).encode('utf-8'))
+        else:
+            super().do_POST()
+
+def run_server():
+    with socketserver.TCPServer(("", PORT_BRIDGE), MicroHandler) as httpd:
+        httpd.serve_forever()
+
+t = threading.Thread(target=run_server, daemon=True)
+t.start()
+
+print("\n======================================================")
+print("🚀 NOVA BUNDLE DEPLOYED AND RUNNING SECURELY! 🚀")
+print("======================================================")
+print(f"👉 Link: {output.eval_js(f'google.colab.kernel.proxyPort({PORT_BRIDGE})')} 👈")
+print("======================================================")
