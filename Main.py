@@ -324,7 +324,7 @@ body, html {
 }
 """
 
-with open('/content/styles.css', 'w', encoding='utf-8') as f:
+with open('styles.css', 'w', encoding='utf-8') as f:
     f.write(css_code)
 print("✔ styles.css successfully generated!")
 
