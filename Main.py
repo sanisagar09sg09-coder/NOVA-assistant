@@ -71,7 +71,7 @@ html_code = """<!DOCTYPE html>
 </body>
 </html>"""
 
-with open('/content/index.html', 'w', encoding='utf-8') as f:
+with open('index.html', 'w', encoding='utf-8') as f:
     f.write(html_code)
 print("✔ index.html successfully generated!")
 
