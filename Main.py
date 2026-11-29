@@ -393,7 +393,7 @@ $('#sendBtn').addEventListener('click', handleSend);
 $('#userInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') handleSend(); });
 console.log('NOVA Ready!');"""
 
-with open('/content/app.js', 'w', encoding='utf-8') as f:
+with open('app.js', 'w', encoding='utf-8') as f:
     f.write(js_code)
 print("✔ app.js successfully generated!")
 
