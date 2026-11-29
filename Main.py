@@ -7,8 +7,6 @@ import socketserver
 import threading
 import json
 import portpicker
-from google.colab import userdata
-from google.colab import output
 from google import genai
 from google.genai import types
 
@@ -358,7 +356,7 @@ const printMessage = (sender, text, isSystem = false) => {
     if (!terminal) return;
     const msg = document.createElement('div');
     msg.className = `message ${isSystem ? 'system-msg' : ''}`;
-    msg.innerHTML = `<strong>[\${sender.toUpperCase()}]:</strong> \${text}`;
+    msg.innerHTML = `<strong>[${sender.toUpperCase()}]:</strong> ${text}`;
     terminal.appendChild(msg);
     terminal.scrollTop = terminal.scrollHeight;
 };
