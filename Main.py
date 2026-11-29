@@ -7,9 +7,6 @@ import socketserver
 import threading
 import json
 import portpicker
-from google import genai
-from google.genai import types
-
 # 1. Recreate index.html
 html_code = """<!DOCTYPE html>
 <html lang="en">
