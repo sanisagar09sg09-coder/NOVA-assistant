@@ -399,7 +399,7 @@ print("✔ app.js successfully generated!")
 
 # 4. Start secure Backend Gateway server
 try:
-    api_key = userdata.get('GEMINI_API_KEY')
+    api_key = os.environ.get('GEMINI_API_KEY')
     client = genai.Client(api_key=api_key)
     print("✔ Gemini API safely configured.")
 except Exception:
