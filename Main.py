@@ -407,7 +407,7 @@ except Exception:
     print("⚠ Gemini credentials missing or failed.")
 
 PORT_BRIDGE = portpicker.pick_unused_port()
-
+PORT_BRIDGE = int(os.environ.get("PORT", PORT_BRIDGE))
 class MicroHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args): pass
     def do_POST(self):
