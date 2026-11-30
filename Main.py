@@ -402,9 +402,9 @@ try:
     api_key = os.environ.get('GEMINI_API_KEY')
     client = genai.Client(api_key=api_key)
     print("✔ Gemini API safely configured.")
-except Exception:
+except Exception as e:
     client = None
-    print("⚠ Gemini credentials missing or failed.")
+    print(f"⚠ Gemini credentials missing or failed: {e}")
 
 PORT_BRIDGE = portpicker.pick_unused_port()
 PORT_BRIDGE = int(os.environ.get("PORT", PORT_BRIDGE))
