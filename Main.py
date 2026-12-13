@@ -401,9 +401,9 @@ print("✔ app.js successfully generated!")
 client = None
 try:
     api_key = os.environ.get('GEMINI_API_KEY')
-   if not api_key:
+    if not api_key:
        raise ValueError("GEMINI_API_KEY missing or empty")
-client = genai.Client(api_key=api_key)
+    client = genai.Client(api_key=api_key)
     print("✔ Gemini API safely configured.", flush=true)
 except Exception as e:
     client = None
