@@ -404,10 +404,10 @@ try:
     if not api_key:
        raise ValueError("GEMINI_API_KEY missing or empty")
     client = genai.Client(api_key=api_key)
-    print("✔ Gemini API safely configured.", flush=true)
+    print("✔ Gemini API safely configured.", flush=True)
 except Exception as e:
     client = None
-    print(f"⚠ Gemini credentials missing or failed: {e}", flush=true)
+    print(f"⚠ Gemini credentials missing or failed: {e}", flush=True)
 
 PORT_BRIDGE = portpicker.pick_unused_port()
 PORT_BRIDGE = int(os.environ.get("PORT", PORT_BRIDGE))
