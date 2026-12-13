@@ -398,13 +398,16 @@ with open('app.js', 'w', encoding='utf-8') as f:
 print("✔ app.js successfully generated!")
 
 # 4. Start secure Backend Gateway server
+client = None
 try:
     api_key = os.environ.get('GEMINI_API_KEY')
-    client = genai.Client(api_key=api_key)
-    print("✔ Gemini API safely configured.")
+   if not api_key:
+       raise ValueError("GEMINI_API_KEY missing or empty")
+client = genai.Client(api_key=api_key)
+    print("✔ Gemini API safely configured.", flush=true)
 except Exception as e:
     client = None
-    print(f"⚠ Gemini credentials missing or failed: {e}")
+    print(f"⚠ Gemini credentials missing or failed: {e}", flush=true)
 
 PORT_BRIDGE = portpicker.pick_unused_port()
 PORT_BRIDGE = int(os.environ.get("PORT", PORT_BRIDGE))
@@ -417,6 +420,8 @@ class MicroHandler(http.server.SimpleHTTPRequestHandler):
             data = json.loads(post_data)
             user_prompt = data.get('prompt', '')
             try:
+                if client is None:
+                    raise RuntimeError("Gemini client is None. Render logs mein startup error check karein.")
                 response = client.models.generate_content(
                     model='gemini-3.5-flash-lite',
                     contents=user_prompt,
