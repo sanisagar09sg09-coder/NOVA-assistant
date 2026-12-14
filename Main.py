@@ -447,7 +447,7 @@ def _nova_get_or_create_chat(session_id: str):
         raise RuntimeError("GEMINI_API_KEY environment variable set nahi hai ya client initialize nahi hua.")
     if session_id not in _nova_chat_sessions:
         _nova_chat_sessions[session_id] = _nova_genai_client.chats.create(
-            model=os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+            model=os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite"),
             config=types.GenerateContentConfig(
                 system_instruction=NOVA_MEGA_SYSTEM_PROMPT,
                 temperature=0.7,
