@@ -538,37 +538,3 @@ def chat_stream():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port, debug=False)
-                if client is None:
-                    raise RuntimeError("Gemini client is None. Render logs mein startup error check karein.")
-                response = client.models.generate_content(
-                    model='gemini-3.5-flash-lite',
-                    contents=user_prompt,
-                    config=types.GenerateContentConfig(
-                        system_instruction="You are NOVA, a highly intelligent cinematic AI desktop assistant. Respond in an extremely friendly, cool, and supportive Hinglish manner.",
-                        temperature=0.7
-                    )
-                )
-                reply_text = response.text
-            except Exception as e:
-                reply_text = f"Error: {str(e)}"
-            self.send_response(200)
-            self.send_header('Content-Type', 'application/json')
-            self.send_header('Access-Control-Allow-Origin', '*')
-            self.end_headers()
-            self.wfile.write(json.dumps({'reply': reply_text}).encode('utf-8'))
-        else:
-            super().do_POST()
-
-def run_server():
-    with socketserver.TCPServer(("", PORT_BRIDGE), MicroHandler) as httpd:
-        httpd.serve_forever()
-
-t = threading.Thread(target=run_server, daemon=True)
-t.start()
-
-print("\n======================================================")
-print("🚀 NOVA BUNDLE DEPLOYED AND RUNNING SECURELY! 🚀")
-print("======================================================")
-print(f"Server running on port {PORT_BRIDGE}")
-print("======================================================")
-t.join()
