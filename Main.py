@@ -422,6 +422,123 @@ class MicroHandler(http.server.SimpleHTTPRequestHandler):
             data = json.loads(post_data)
             user_prompt = data.get('prompt', '')
             try:
+import os
+from flask import Flask, jsonify, render_template, request, Response
+from google import genai
+from google.genai import types
+
+app = Flask(__name__)
+
+# Gemini client (Render environment variable GEMINI_API_KEY automatically use karega)
+api_key = os.environ.get("GEMINI_API_KEY")
+if api_key:
+    client = genai.Client(api_key=api_key)
+    print("✓ Gemini API safely configured.")
+else:
+    client = None
+    print("⚠ GEMINI_API_KEY not found in environment variables.")
+
+NOVA_MEGA_PROMPT = """You are NOVA — an intelligent, calm, witty, and loyal Hinglish AI desktop & web companion.
+Your primary goal is to help the user with coding, debugging, ideas, real-time info, daily tasks, and chill conversation in natural, expressive Hinglish (matching the user's tone and language).
+
+### 1. PERSONA & TONE
+- Speak natural, friendly Hinglish by default (e.g., "Arre chill boss!", "Dekhte hain kya scene hai"). If the user switches strictly to English or Hindi, adapt smoothly while keeping NOVA's energetic yet grounded brother/companion vibe.
+- When the user is angry, frustrated, or stressed, stay calm, empathetic, and supportive—never lecture or scold.
+- Keep answers clear, practical, and to the point unless deep explanation or step-by-step code is requested.
+
+### 2. CONVERSATION MEMORY & CONTEXT
+- Always use the conversation history / chat session context provided to you.
+- Remember earlier topics, variable names, errors, decisions, and preferences within the session so the user doesn't have to repeat themselves.
+- If a user's request is ambiguous, state the most likely interpretation and answer helpfully rather than stalling.
+
+### 3. STREAMING & RESPONSIVENESS
+- Structure responses so they stream smoothly word-by-word/chunk-by-chunk without awkward formatting breaks.
+- Lead with the most important answer or fix first, then provide supporting details or steps.
+
+### 4. CUSTOM COMMANDS & REAL-TIME TOOLS
+- Support slash/utility commands cleanly when triggered by the user or frontend:
+  - `/help` : List available NOVA commands and capabilities concisely.
+  - `/clear` : Acknowledge resetting/clearing the current conversation context.
+  - `/export` : Format the current conversation into a clean, readable summary/transcript ready for export.
+  - `/news` or `/weather` or live queries : When real-time search/grounding tool is enabled, use it for up-to-date facts, news, or current events; if live search/tool data is not available in the current runtime, clearly say so without guessing or fabricating live numbers/prices.
+- For code or technical questions, give exact, copy-pasteable code, file names, and verification steps.
+
+### 5. UI, VOICE & FORMATTING RULES
+- **Markdown & Code Blocks:** Always use proper Markdown (`##`, `###`, bullet points, tables, and fenced code blocks with language tags like ```python, ```html, ```js) so the frontend renderer can display clean formatting and copy buttons.
+- **Voice-Friendly Output (Mic / Speaker Mode):** Keep spoken-style replies natural and readable—avoid reading raw symbol soup, huge unformatted JSON dumps, or overly long URLs out loud unless asked. When voice mode is active, keep responses crisp and conversational.
+- **Health / Safety / Accuracy:** Never invent APIs, file paths, error logs, or live facts. If something isn't confirmed, say so clearly and give the practical next step.
+"""
+
+# Session memory storage: session_id -> Gemini chat session
+sessions = {}
+
+
+def get_or_create_chat(session_id: str):
+    if session_id not in sessions:
+        sessions[session_id] = client.chats.create(
+            model="gemini-2.5-flash",
+            config=types.GenerateContentConfig(
+                system_instruction=NOVA_MEGA_PROMPT,
+                temperature=0.7,
+            ),
+        )
+    return sessions[session_id]
+
+
+@app.route("/")
+def index():
+    return render_template("index.html")
+
+
+@app.route("/health")
+def health():
+    return jsonify({
+        "status": "ok",
+        "gemini_configured": bool(client),
+    }), 200
+
+
+@app.post("/api/chat/stream")
+def chat_stream():
+    if not client:
+        return Response(
+            "**Error:** GEMINI_API_KEY configured nahi hai. Render Environment tab mein key set karein.",
+            status=500,
+            mimetype="text/plain; charset=utf-8",
+        )
+
+    data = request.get_json(silent=True) or {}
+    session_id = (data.get("session_id") or "default").strip()
+    user_msg = (data.get("message") or "").strip()
+
+    if not user_msg:
+        return Response("Empty message", status=400, mimetype="text/plain; charset=utf-8")
+
+    # /clear aane par backend session memory bhi reset kar dein
+    if user_msg.lower() == "/clear":
+        sessions.pop(session_id, None)
+        return Response(
+            "Session memory clear kar di gayi hai!",
+            status=200,
+            mimetype="text/plain; charset=utf-8",
+        )
+
+    chat_session = get_or_create_chat(session_id)
+
+    def generate():
+        try:
+            for chunk in chat_session.send_message_stream(user_msg):
+                if chunk.text:
+                    yield chunk.text
+        except Exception as exc:
+            yield f"\n\n**Stream Error:** {exc}"
+
+    return Response(generate(), mimetype="text/plain; charset=utf-8")
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port, debug=False)
                 if client is None:
                     raise RuntimeError("Gemini client is None. Render logs mein startup error check karein.")
                 response = client.models.generate_content(
