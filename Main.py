@@ -421,7 +421,6 @@ class MicroHandler(http.server.SimpleHTTPRequestHandler):
             post_data = self.rfile.read(content_length).decode('utf-8')
             data = json.loads(post_data)
             user_prompt = data.get('prompt', '')
-            try:
 import os
 from flask import Flask, jsonify, render_template, request, Response
 from google import genai
