@@ -421,120 +421,110 @@ class MicroHandler(http.server.SimpleHTTPRequestHandler):
             post_data = self.rfile.read(content_length).decode('utf-8')
             data = json.loads(post_data)
             user_prompt = data.get('prompt', '')
-import os
-from flask import Flask, jsonify, render_template, request, Response
+from flask import Flask, request, Response, jsonify, render_template
 from google import genai
 from google.genai import types
 
-app = Flask(__name__)
+_nova_flask_app = Flask(__name__, template_folder="templates", static_folder="static")
 
-# Gemini client (Render environment variable GEMINI_API_KEY automatically use karega)
-api_key = os.environ.get("GEMINI_API_KEY")
-if api_key:
-    client = genai.Client(api_key=api_key)
-    print("✓ Gemini API safely configured.")
-else:
-    client = None
-    print("⚠ GEMINI_API_KEY not found in environment variables.")
+_nova_key = os.environ.get("GEMINI_API_KEY")
+_nova_genai_client = genai.Client(api_key=_nova_key) if _nova_key else None
 
-NOVA_MEGA_PROMPT = """You are NOVA — an intelligent, calm, witty, and loyal Hinglish AI desktop & web companion.
-Your primary goal is to help the user with coding, debugging, ideas, real-time info, daily tasks, and chill conversation in natural, expressive Hinglish (matching the user's tone and language).
+NOVA_MEGA_SYSTEM_PROMPT = """You are NOVA — an intelligent, calm, witty, and loyal Hinglish AI companion.
+Help with coding, debugging, trading concepts, automation, ideas, and daily tasks in natural, expressive Hinglish (matching the user's tone).
+Keep explanations clear, structured, and practical. Use clean Markdown and fenced code blocks when sharing code."""
 
-### 1. PERSONA & TONE
-- Speak natural, friendly Hinglish by default (e.g., "Arre chill boss!", "Dekhte hain kya scene hai"). If the user switches strictly to English or Hindi, adapt smoothly while keeping NOVA's energetic yet grounded brother/companion vibe.
-- When the user is angry, frustrated, or stressed, stay calm, empathetic, and supportive—never lecture or scold.
-- Keep answers clear, practical, and to the point unless deep explanation or step-by-step code is requested.
-
-### 2. CONVERSATION MEMORY & CONTEXT
-- Always use the conversation history / chat session context provided to you.
-- Remember earlier topics, variable names, errors, decisions, and preferences within the session so the user doesn't have to repeat themselves.
-- If a user's request is ambiguous, state the most likely interpretation and answer helpfully rather than stalling.
-
-### 3. STREAMING & RESPONSIVENESS
-- Structure responses so they stream smoothly word-by-word/chunk-by-chunk without awkward formatting breaks.
-- Lead with the most important answer or fix first, then provide supporting details or steps.
-
-### 4. CUSTOM COMMANDS & REAL-TIME TOOLS
-- Support slash/utility commands cleanly when triggered by the user or frontend:
-  - `/help` : List available NOVA commands and capabilities concisely.
-  - `/clear` : Acknowledge resetting/clearing the current conversation context.
-  - `/export` : Format the current conversation into a clean, readable summary/transcript ready for export.
-  - `/news` or `/weather` or live queries : When real-time search/grounding tool is enabled, use it for up-to-date facts, news, or current events; if live search/tool data is not available in the current runtime, clearly say so without guessing or fabricating live numbers/prices.
-- For code or technical questions, give exact, copy-pasteable code, file names, and verification steps.
-
-### 5. UI, VOICE & FORMATTING RULES
-- **Markdown & Code Blocks:** Always use proper Markdown (`##`, `###`, bullet points, tables, and fenced code blocks with language tags like ```python, ```html, ```js) so the frontend renderer can display clean formatting and copy buttons.
-- **Voice-Friendly Output (Mic / Speaker Mode):** Keep spoken-style replies natural and readable—avoid reading raw symbol soup, huge unformatted JSON dumps, or overly long URLs out loud unless asked. When voice mode is active, keep responses crisp and conversational.
-- **Health / Safety / Accuracy:** Never invent APIs, file paths, error logs, or live facts. If something isn't confirmed, say so clearly and give the practical next step.
-"""
-
-# Session memory storage: session_id -> Gemini chat session
-sessions = {}
+_nova_chat_sessions = {}
 
 
-def get_or_create_chat(session_id: str):
-    if session_id not in sessions:
-        sessions[session_id] = client.chats.create(
+def _nova_get_or_create_chat(session_id: str):
+    if _nova_genai_client is None:
+        raise RuntimeError("GEMINI_API_KEY environment variable set nahi hai.")
+    if session_id not in _nova_chat_sessions:
+        _nova_chat_sessions[session_id] = _nova_genai_client.chats.create(
             model="gemini-2.5-flash",
             config=types.GenerateContentConfig(
-                system_instruction=NOVA_MEGA_PROMPT,
+                system_instruction=NOVA_MEGA_SYSTEM_PROMPT,
                 temperature=0.7,
             ),
         )
-    return sessions[session_id]
+    return _nova_chat_sessions[session_id]
 
 
-@app.route("/")
-def index():
-    return render_template("index.html")
+@_nova_flask_app.route("/")
+def nova_index():
+    try:
+        return render_template("index.html")
+    except Exception:
+        return jsonify({
+            "app": "NOVA",
+            "status": "running",
+            "endpoints": ["/", "/health", "/api/chat", "/api/chat/stream"],
+        }), 200
 
 
-@app.route("/health")
-def health():
+@_nova_flask_app.route("/health")
+def nova_health():
     return jsonify({
         "status": "ok",
-        "gemini_configured": bool(client),
+        "gemini_configured": bool(_nova_genai_client),
+        "active_sessions": len(_nova_chat_sessions),
     }), 200
 
 
-@app.post("/api/chat/stream")
-def chat_stream():
-    if not client:
-        return Response(
-            "**Error:** GEMINI_API_KEY configured nahi hai. Render Environment tab mein key set karein.",
-            status=500,
-            mimetype="text/plain; charset=utf-8",
-        )
-
+@_nova_flask_app.post("/api/chat")
+def nova_chat_json():
     data = request.get_json(silent=True) or {}
     session_id = (data.get("session_id") or "default").strip()
-    user_msg = (data.get("message") or "").strip()
+    user_msg = (data.get("message") or data.get("prompt") or "").strip()
+
+    if not user_msg:
+        return jsonify({"error": "Empty message"}), 400
+
+    if user_msg.lower() == "/clear":
+        _nova_chat_sessions.pop(session_id, None)
+        return jsonify({"reply": "Session memory clear ho gayi!"}), 200
+
+    try:
+        chat = _nova_get_or_create_chat(session_id)
+        res = chat.send_message(user_msg)
+        return jsonify({"reply": res.text or ""}), 200
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500
+
+
+@_nova_flask_app.post("/api/chat/stream")
+def nova_chat_stream():
+    data = request.get_json(silent=True) or {}
+    session_id = (data.get("session_id") or "default").strip()
+    user_msg = (data.get("message") or data.get("prompt") or "").strip()
 
     if not user_msg:
         return Response("Empty message", status=400, mimetype="text/plain; charset=utf-8")
 
-    # /clear aane par backend session memory bhi reset kar dein
     if user_msg.lower() == "/clear":
-        sessions.pop(session_id, None)
+        _nova_chat_sessions.pop(session_id, None)
+        return Response("Session memory clear ho gayi!", status=200, mimetype="text/plain; charset=utf-8")
+
+    if not _nova_genai_client:
         return Response(
-            "Session memory clear kar di gayi hai!",
-            status=200,
+            "**Error:** Render Environment Variables mein `GEMINI_API_KEY` set nahi hai.",
+            status=500,
             mimetype="text/plain; charset=utf-8",
         )
 
-    chat_session = get_or_create_chat(session_id)
-
-    def generate():
+    def stream_generator():
         try:
-            for chunk in chat_session.send_message_stream(user_msg):
+            chat = _nova_get_or_create_chat(session_id)
+            for chunk in chat.send_message_stream(user_msg):
                 if chunk.text:
                     yield chunk.text
         except Exception as exc:
             yield f"\n\n**Stream Error:** {exc}"
 
-    return Response(generate(), mimetype="text/plain; charset=utf-8")
+    return Response(stream_generator(), mimetype="text/plain; charset=utf-8")
 
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port, debug=False)
+    _nova_port = int(os.environ.get("PORT", 5000))
+    _nova_flask_app.run(host="0.0.0.0", port=_nova_port, debug=False)
