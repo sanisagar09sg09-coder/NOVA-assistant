@@ -421,14 +421,19 @@ class MicroHandler(http.server.SimpleHTTPRequestHandler):
             post_data = self.rfile.read(content_length).decode('utf-8')
             data = json.loads(post_data)
             user_prompt = data.get('prompt', '')
-from flask import Flask, request, Response, jsonify, render_template
+from flask import Flask, request, Response, jsonify, render_template, make_response
 from google import genai
 from google.genai import types
 
 _nova_flask_app = Flask(__name__, template_folder="templates", static_folder="static")
 
 _nova_key = os.environ.get("GEMINI_API_KEY")
-_nova_genai_client = genai.Client(api_key=_nova_key) if _nova_key else None
+_nova_existing_client = globals().get("client")
+_nova_genai_client = (
+    _nova_existing_client
+    if _nova_existing_client is not None
+    else (genai.Client(api_key=_nova_key) if _nova_key else None)
+)
 
 NOVA_MEGA_SYSTEM_PROMPT = """You are NOVA — an intelligent, calm, witty, and loyal Hinglish AI companion.
 Help with coding, debugging, trading concepts, automation, ideas, and daily tasks in natural, expressive Hinglish (matching the user's tone).
@@ -439,7 +444,7 @@ _nova_chat_sessions = {}
 
 def _nova_get_or_create_chat(session_id: str):
     if _nova_genai_client is None:
-        raise RuntimeError("GEMINI_API_KEY environment variable set nahi hai.")
+        raise RuntimeError("GEMINI_API_KEY environment variable set nahi hai ya client initialize nahi hua.")
     if session_id not in _nova_chat_sessions:
         _nova_chat_sessions[session_id] = _nova_genai_client.chats.create(
             model="gemini-2.5-flash",
@@ -449,6 +454,18 @@ def _nova_get_or_create_chat(session_id: str):
             ),
         )
     return _nova_chat_sessions[session_id]
+
+
+def _nova_corsify(response):
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
+    response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    return response
+
+
+@_nova_flask_app.after_request
+def _nova_after_request(response):
+    return _nova_corsify(response)
 
 
 @_nova_flask_app.route("/")
@@ -472,8 +489,11 @@ def nova_health():
     }), 200
 
 
-@_nova_flask_app.post("/api/chat")
+@_nova_flask_app.route("/api/chat", methods=["POST", "OPTIONS"])
 def nova_chat_json():
+    if request.method == "OPTIONS":
+        return _nova_corsify(make_response("", 204))
+
     data = request.get_json(silent=True) or {}
     session_id = (data.get("session_id") or "default").strip()
     user_msg = (data.get("message") or data.get("prompt") or "").strip()
@@ -490,11 +510,15 @@ def nova_chat_json():
         res = chat.send_message(user_msg)
         return jsonify({"reply": res.text or ""}), 200
     except Exception as exc:
+        print(f"NOVA /api/chat error: {exc}", flush=True)
         return jsonify({"error": str(exc)}), 500
 
 
-@_nova_flask_app.post("/api/chat/stream")
+@_nova_flask_app.route("/api/chat/stream", methods=["POST", "OPTIONS"])
 def nova_chat_stream():
+    if request.method == "OPTIONS":
+        return _nova_corsify(make_response("", 204))
+
     data = request.get_json(silent=True) or {}
     session_id = (data.get("session_id") or "default").strip()
     user_msg = (data.get("message") or data.get("prompt") or "").strip()
@@ -520,6 +544,7 @@ def nova_chat_stream():
                 if chunk.text:
                     yield chunk.text
         except Exception as exc:
+            print(f"NOVA /api/chat/stream error: {exc}", flush=True)
             yield f"\n\n**Stream Error:** {exc}"
 
     return Response(stream_generator(), mimetype="text/plain; charset=utf-8")
@@ -528,3 +553,4 @@ def nova_chat_stream():
 if __name__ == "__main__":
     _nova_port = int(os.environ.get("PORT", 5000))
     _nova_flask_app.run(host="0.0.0.0", port=_nova_port, debug=False)
+
