@@ -557,6 +557,7 @@ if __name__ == "__main__":
 import json
 import os
 import threading
+import time
 from datetime import datetime, timezone
 from flask import Flask, Response, jsonify, render_template, request, stream_with_context
 
@@ -587,11 +588,21 @@ GEMINI_API_KEY = (
     or ""
 ).strip()
 
-MODEL_NAME = (
+PRIMARY_MODEL = (
     os.environ.get("GEMINI_MODEL")
     or os.environ.get("MODEL_NAME")
     or "gemini-2.5-flash"
 ).strip()
+
+_RAW_FALLBACKS = os.environ.get(
+    "GEMINI_FALLBACK_MODELS",
+    "gemini-2.5-flash,gemini-2.0-flash,gemini-1.5-flash",
+)
+
+MODEL_CANDIDATES = []
+for m in [PRIMARY_MODEL] + [x.strip() for x in _RAW_FALLBACKS.split(",") if x.strip()]:
+    if m and m not in MODEL_CANDIDATES:
+        MODEL_CANDIDATES.append(m)
 
 STATE_FILE = os.environ.get("SOCIAL_STATE_FILE", "social_hub_state.json").strip()
 
@@ -645,7 +656,6 @@ def save_social_state(state):
             with open(STATE_FILE, "w", encoding="utf-8") as f:
                 json.dump(state, f, indent=2, ensure_ascii=False)
         except Exception:
-            # Keep running safely in-memory if filesystem is read-only or ephemeral
             pass
 
 
@@ -711,6 +721,21 @@ def has_any_ai_backend():
     return bool(GEMINI_API_KEY and (new_client is not None or _LEGACY_GENAI is not None))
 
 
+def is_transient_overload_error(err):
+    msg = str(err or "").lower()
+    transient_markers = (
+        "503",
+        "unavailable",
+        "high demand",
+        "overloaded",
+        "429",
+        "resource_exhausted",
+        "temporarily unavailable",
+        "try again later",
+    )
+    return any(marker in msg for marker in transient_markers)
+
+
 def generate_reply_text(prompt_text, session_id="default-jarvis"):
     if prompt_text.strip().lower() in ("/clear", "clear"):
         clear_history(session_id)
@@ -722,21 +747,31 @@ def generate_reply_text(prompt_text, session_id="default-jarvis"):
         )
 
     full_prompt = build_prompt_with_history(prompt_text, session_id)
+    last_err = None
 
-    if new_client is not None:
-        resp = new_client.models.generate_content(
-            model=MODEL_NAME,
-            contents=full_prompt,
-        )
-        reply = (getattr(resp, "text", None) or "").strip() or "Koi jawab nahi mila."
-        get_history(session_id).append({"role": "assistant", "text": reply})
-        return reply
+    for idx, model_name in enumerate(MODEL_CANDIDATES):
+        try:
+            if new_client is not None:
+                resp = new_client.models.generate_content(
+                    model=model_name,
+                    contents=full_prompt,
+                )
+                reply = (getattr(resp, "text", None) or "").strip() or "Koi jawab nahi mila."
+            else:
+                model = _LEGACY_GENAI.GenerativeModel(model_name)
+                resp = model.generate_content(full_prompt)
+                reply = (getattr(resp, "text", None) or "").strip() or "Koi jawab nahi mila."
 
-    model = _LEGACY_GENAI.GenerativeModel(MODEL_NAME)
-    resp = model.generate_content(full_prompt)
-    reply = (getattr(resp, "text", None) or "").strip() or "Koi jawab nahi mila."
-    get_history(session_id).append({"role": "assistant", "text": reply})
-    return reply
+            get_history(session_id).append({"role": "assistant", "text": reply})
+            return reply
+        except Exception as exc:
+            last_err = exc
+            if is_transient_overload_error(exc) and idx < len(MODEL_CANDIDATES) - 1:
+                time.sleep(0.4)
+                continue
+            raise
+
+    raise last_err if last_err else RuntimeError("Model request failed.")
 
 
 def stream_reply_chunks(prompt_text, session_id="default-jarvis"):
@@ -751,30 +786,52 @@ def stream_reply_chunks(prompt_text, session_id="default-jarvis"):
 
     full_prompt = build_prompt_with_history(prompt_text, session_id)
     collected = []
+    last_err = None
 
-    try:
-        if new_client is not None:
-            for chunk in new_client.models.generate_content_stream(
-                model=MODEL_NAME,
-                contents=full_prompt,
-            ):
-                piece = getattr(chunk, "text", None) or ""
-                if piece:
-                    collected.append(piece)
-                    yield piece
-        else:
-            model = _LEGACY_GENAI.GenerativeModel(MODEL_NAME)
-            for chunk in model.generate_content(full_prompt, stream=True):
-                piece = getattr(chunk, "text", None) or ""
-                if piece:
-                    collected.append(piece)
-                    yield piece
+    for idx, model_name in enumerate(MODEL_CANDIDATES):
+        emitted_in_attempt = 0
+        try:
+            if new_client is not None:
+                for chunk in new_client.models.generate_content_stream(
+                    model=model_name,
+                    contents=full_prompt,
+                ):
+                    piece = getattr(chunk, "text", None) or ""
+                    if piece:
+                        collected.append(piece)
+                        emitted_in_attempt += 1
+                        yield piece
+            else:
+                model = _LEGACY_GENAI.GenerativeModel(model_name)
+                for chunk in model.generate_content(full_prompt, stream=True):
+                    piece = getattr(chunk, "text", None) or ""
+                    if piece:
+                        collected.append(piece)
+                        emitted_in_attempt += 1
+                        yield piece
 
-        final_reply = "".join(collected).strip()
-        if final_reply:
-            get_history(session_id).append({"role": "assistant", "text": final_reply})
-    except Exception as exc:
-        yield f"\n[Stream Error]: {exc}"
+            final_reply = "".join(collected).strip()
+            if final_reply:
+                get_history(session_id).append({"role": "assistant", "text": final_reply})
+            return
+        except Exception as exc:
+            last_err = exc
+            # Retry on next fallback model if transient error happened before/during stream
+            if is_transient_overload_error(exc) and idx < len(MODEL_CANDIDATES) - 1:
+                if emitted_in_attempt > 0:
+                    collected.append("\n")
+                    yield "\n"
+                time.sleep(0.35)
+                continue
+            break
+
+    final_reply = "".join(collected).strip()
+    if final_reply:
+        get_history(session_id).append({"role": "assistant", "text": final_reply})
+    if last_err and not final_reply:
+        yield f"\n[Stream Error]: {last_err}"
+    elif last_err and is_transient_overload_error(last_err):
+        yield "\n\n*(Server load ke karan reply thoda ruk kar aaya — zaroorat ho to dobara try karein.)*"
 
 
 # ==============================
@@ -791,7 +848,8 @@ def health():
         social_copy = {k: dict(v) for k, v in social_state.items()}
     return jsonify({
         "status": "ok",
-        "model": MODEL_NAME,
+        "primary_model": PRIMARY_MODEL,
+        "model_candidates": MODEL_CANDIDATES,
         "ai_configured": has_any_ai_backend(),
         "sdk_mode": "google-genai" if new_client else ("google-generativeai" if _LEGACY_GENAI else "none"),
         "social_platforms": social_copy,
