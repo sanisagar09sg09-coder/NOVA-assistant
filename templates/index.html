@@ -180,14 +180,15 @@
     }
 
     .top-bar {
-      height: 54px;
-      padding: 0 16px;
+      min-height: 54px;
+      padding: 6px 14px;
       border-bottom: 1px solid var(--border);
       background: var(--panel-bg);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
+      flex-wrap: wrap;
     }
 
     .top-left {
@@ -217,18 +218,24 @@
     .top-right {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
+      flex-wrap: wrap;
     }
 
-    .mini-btn {
-      padding: 5px 10px;
+    .mini-btn, .hud-select {
+      padding: 5px 9px;
       border-radius: 8px;
       border: 1px solid var(--border);
-      background: rgba(8, 24, 42, 0.85);
+      background: rgba(8, 24, 42, 0.9);
       color: var(--text);
       font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
+      outline: none;
+    }
+
+    .mini-btn:hover, .hud-select:hover {
+      border-color: var(--border-bright);
     }
 
     .mini-btn.active {
@@ -595,7 +602,7 @@
   <aside class="sidebar" id="sidebar">
     <div class="brand-box">
       <div class="brand-title">JARVIS</div>
-      <div class="brand-sub">Particle Hologram &amp; Voice Core</div>
+      <div class="brand-sub">Bilingual HI/EN + Emotion Voice Core</div>
     </div>
 
     <button type="button" class="side-btn" id="newSessionBtn">+ New Session</button>
@@ -639,10 +646,10 @@
 
     <div class="side-label">Quick Prompts</div>
     <div class="prompt-list">
-      <button type="button" class="prompt-chip" data-prompt="JARVIS ke andaaz mein aaj ka action plan batao.">⚡ JARVIS Action Plan</button>
+      <button type="button" class="prompt-chip" data-prompt="नमस्ते जार्विस! आज का दिन शानदार बनाने के लिए 3 ऊर्जावान बातें बताओ।">⚡ हिंदी ऊर्जावान प्लान</button>
+      <button type="button" class="prompt-chip" data-prompt="Hello JARVIS! Give me a calm, clear 3-step plan to stay focused today.">🌐 English Focus Plan</button>
       <button type="button" class="prompt-chip" data-prompt="Python mein ek clean retry function likho.">🐍 Python Retry Function</button>
       <button type="button" class="prompt-chip" data-prompt="Trading discipline aur emotional control ke 4 points do.">📈 Trading Discipline</button>
-      <button type="button" class="prompt-chip" data-prompt="Coding aur sapno par ek shandar shayari sunao.">🎭 Coding Shayari</button>
     </div>
   </aside>
 
@@ -653,6 +660,18 @@
         <span class="pc-link">● PC LINK // NOVA-JARVIS</span>
       </div>
       <div class="top-right">
+        <select id="langModeSelect" class="hud-select" title="Language Mode">
+          <option value="auto" selected>🌐 Lang: Auto (HI/EN)</option>
+          <option value="hi">🇮🇳 हिंदी (Hindi)</option>
+          <option value="en">🇺🇸 English</option>
+        </select>
+        <select id="emotionSelect" class="hud-select" title="Voice Emotion">
+          <option value="auto" selected>🎭 Emotion: Auto</option>
+          <option value="warm">💛 Warm</option>
+          <option value="energetic">⚡ Energetic</option>
+          <option value="calm">🌊 Calm</option>
+          <option value="serious">🎯 Serious</option>
+        </select>
         <button type="button" class="mini-btn active" id="autoVoiceBtn">🔊 Auto Voice: ON</button>
         <button type="button" class="mini-btn" id="clearChatBtn">🗑 Clear</button>
       </div>
@@ -675,7 +694,7 @@
           <div class="wave-canvas-wrap">
             <canvas id="waveCanvas" width="190" height="36"></canvas>
           </div>
-          <div class="call-hint">Smooth TTS active • Tap Mute or End</div>
+          <div class="call-hint">HI/EN Auto-Match + Emotion TTS • Tap Mute or End</div>
         </div>
 
         <div class="call-controls">
@@ -694,7 +713,7 @@
         <main class="bubbles-feed" id="bubblesFeed"></main>
         <div class="composer-wrap">
           <form class="composer-form" id="composerForm">
-            <textarea id="chatInput" rows="1" placeholder="JARVIS se bolo ya message likho..." required></textarea>
+            <textarea id="chatInput" rows="1" placeholder="हिंदी या English में बोलो या लिखो..." required></textarea>
             <button type="submit" class="send-action" id="sendAction">Send</button>
           </form>
         </div>
@@ -717,6 +736,8 @@
     const sidebar = document.getElementById("sidebar");
     const jarvisState = document.getElementById("jarvisState");
     const callTimer = document.getElementById("callTimer");
+    const langModeSelect = document.getElementById("langModeSelect");
+    const emotionSelect = document.getElementById("emotionSelect");
 
     const jCanvas = document.getElementById("jarvisCanvas");
     const jCtx = jCanvas.getContext("2d");
@@ -731,6 +752,7 @@
     let isSpeakingNow = false;
     let recognition = null;
     let secondsElapsed = 0;
+    let lastUserLang = "hi"; // "hi" or "en"
 
     setInterval(() => {
       secondsElapsed += 1;
@@ -739,9 +761,61 @@
       callTimer.textContent = `${m}:${s}`;
     }, 1000);
 
-    function updateJarvisVisualState() {
+    function detectLanguage(text) {
+      const mode = langModeSelect.value;
+      if (mode === "hi" || mode === "en") return mode;
+
+      const str = String(text || "").trim();
+      if (!str) return lastUserLang;
+
+      // Devanagari script -> Hindi
+      if (/[\u0900-\u097F]/.test(str)) return "hi";
+
+      // Common Hinglish / Hindi romanized keywords
+      const hinglishWords = /\b(kya|hai|hain|hoon|hu|karo|karna|karein|batao|bataiye|nahi|haan|acha|achha|kaise|kyun|kahan|kab|mera|meri|mere|tum|aap|hum|main|mein|aur|lekin|par|se|ko|ka|ki|ke|liye|wala|wali|yaar|dost|samjhao|sunao|likho|bol|bolo)\b/i;
+      if (hinglishWords.test(str)) return "hi";
+
+      // Pure/mostly ASCII English -> English
+      const asciiLetters = (str.match(/[a-zA-Z]/g) || []).length;
+      if (asciiLetters > 0) return "en";
+
+      return lastUserLang;
+    }
+
+    function detectEmotion(text) {
+      const chosen = emotionSelect.value;
+      if (chosen !== "auto") return chosen;
+
+      const s = String(text || "").toLowerCase();
+      if (/[!⚡🔥🚀🎉]|(awesome|great|excited|energetic|mast|zabardast|shandar|hurrah|let's go)/i.test(s)) {
+        return "energetic";
+      }
+      if (/(sorry|sad|worry|calm|peace|relax|shanti|dhire|aaram|deep breath)/i.test(s)) {
+        return "calm";
+      }
+      if (/(error|warning|risk|rule|strict|serious|alert|dhyan|savdhan|critical)/i.test(s)) {
+        return "serious";
+      }
+      return "warm";
+    }
+
+    function emotionProfile(emotion) {
+      switch (emotion) {
+        case "energetic":
+          return { rate: 1.08, pitch: 1.14, label: "⚡ Energetic" };
+        case "calm":
+          return { rate: 0.88, pitch: 0.94, label: "🌊 Calm" };
+        case "serious":
+          return { rate: 0.95, pitch: 0.88, label: "🎯 Serious" };
+        case "warm":
+        default:
+          return { rate: 0.97, pitch: 1.05, label: "💛 Warm" };
+      }
+    }
+
+    function updateJarvisVisualState(extra = "") {
       if (isSpeakingNow) {
-        jarvisState.textContent = "• Speaking";
+        jarvisState.textContent = extra ? `• Speaking (${extra})` : "• Speaking";
       } else if (isListening) {
         jarvisState.textContent = "• Listening";
       } else if (busy) {
@@ -894,7 +968,7 @@
     requestAnimationFrame(animateLoop);
 
     /* ===========================
-       Smooth TTS Engine
+       Bilingual + Emotion TTS Engine
        =========================== */
     const NovaSpeech = (() => {
       const supported =
@@ -906,6 +980,8 @@
       let queue = [];
       let activeBtn = null;
       let token = 0;
+      let currentLang = "hi";
+      let currentProfile = emotionProfile("warm");
 
       function refreshVoices() {
         if (!supported) return;
@@ -921,13 +997,13 @@
       function clean(text) {
         return String(text || "")
           .replace(/```[\s\S]*?```/g, " Code snippet screen par hai. ")
-          .replace(/`([^`\n]+)`/g, "\$1")
+          .replace(/`([^`\n]+)`/g, "$1")
           .replace(/[*_#~>|+-]/g, " ")
           .replace(/\s+/g, " ")
           .trim();
       }
 
-      function chunkText(text, maxLen = 190) {
+      function chunkText(text, maxLen = 185) {
         const parts = text.match(/[^.!?।]+[.!?।]*\s*/g) || [text];
         const out = [];
         let buf = "";
@@ -956,18 +1032,24 @@
         return out;
       }
 
-      function pickVoice(text) {
+      function pickVoiceForLang(langCode) {
         refreshVoices();
         if (!voices.length) return null;
-        const isHindi = /[\u0900-\u097F]/.test(text);
-        const langs = isHindi ? ["hi-IN", "hi", "en-IN", "en-US"] : ["en-IN", "en-GB", "en-US", "hi-IN"];
-        for (const l of langs) {
-          const v = voices.find((x) => x.lang && x.lang.toLowerCase() === l.toLowerCase());
-          if (v) return v;
+
+        const targets =
+          langCode === "en"
+            ? ["en-IN", "en-GB", "en-US", "en", "hi-IN"]
+            : ["hi-IN", "hi", "en-IN", "en-US"];
+
+        for (const l of targets) {
+          const exact = voices.find((v) => v.lang && v.lang.toLowerCase() === l.toLowerCase());
+          if (exact) return exact;
         }
-        for (const l of langs) {
-          const v = voices.find((x) => x.lang && x.lang.toLowerCase().startsWith(l.split("-")[0].toLowerCase()));
-          if (v) return v;
+        for (const l of targets) {
+          const prefix = voices.find(
+            (v) => v.lang && v.lang.toLowerCase().startsWith(l.split("-")[0].toLowerCase())
+          );
+          if (prefix) return prefix;
         }
         return voices[0];
       }
@@ -1002,16 +1084,21 @@
 
         const chunk = queue.shift();
         const utter = new SpeechSynthesisUtterance(chunk);
-        const voice = pickVoice(chunk);
+        const langToUse =
+          langModeSelect.value === "auto"
+            ? (/[\u0900-\u097F]/.test(chunk) ? "hi" : currentLang)
+            : langModeSelect.value;
+
+        const voice = pickVoiceForLang(langToUse);
         if (voice) {
           utter.voice = voice;
           utter.lang = voice.lang;
         } else {
-          utter.lang = /[\u0900-\u097F]/.test(chunk) ? "hi-IN" : "en-IN";
+          utter.lang = langToUse === "en" ? "en-IN" : "hi-IN";
         }
-        // Smooth cadence settings
-        utter.rate = 0.96;
-        utter.pitch = 1.04;
+
+        utter.rate = currentProfile.rate;
+        utter.pitch = currentProfile.pitch;
 
         utter.onend = () => {
           if (curToken === token) setTimeout(() => step(curToken), 35);
@@ -1033,7 +1120,7 @@
         }
       }
 
-      function speak(raw, btnEl = null) {
+      function speak(raw, btnEl = null, opts = {}) {
         if (!supported) return false;
         const same = isSpeakingNow && activeBtn && btnEl && activeBtn === btnEl;
         stop();
@@ -1044,16 +1131,22 @@
         const chunks = chunkText(cleaned);
         if (!chunks.length) return false;
 
+        currentLang = opts.lang || detectLanguage(cleaned);
+        const emo = opts.emotion || detectEmotion(cleaned);
+        currentProfile = emotionProfile(emo);
+
         token += 1;
         const cur = token;
         queue = chunks;
         isSpeakingNow = true;
+
         if (btnEl) {
           activeBtn = btnEl;
           activeBtn.classList.add("speaking");
           activeBtn.textContent = "⏹ Roko";
         }
-        updateJarvisVisualState();
+
+        updateJarvisVisualState(`${currentLang.toUpperCase()} • ${currentProfile.label}`);
         step(cur);
         return true;
       }
@@ -1106,18 +1199,24 @@
       return html || `<p>${esc(raw)}</p>`;
     }
 
-    function addPlayBtn(metaEl, textGetter) {
+    function addPlayBtn(metaEl, textGetter, langHint = null) {
       if (metaEl.querySelector(".play-line")) return;
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "play-line";
       btn.textContent = "🔊 Suno";
-      btn.addEventListener("click", () => NovaSpeech.speak(textGetter(), btn));
+      btn.addEventListener("click", () => {
+        const txt = textGetter();
+        NovaSpeech.speak(txt, btn, {
+          lang: langHint || detectLanguage(txt),
+          emotion: detectEmotion(txt)
+        });
+      });
       metaEl.appendChild(btn);
       return btn;
     }
 
-    function appendBubble(role, text, pending = false) {
+    function appendBubble(role, text, pending = false, langHint = null) {
       const row = document.createElement("div");
       row.className = `row ${role}`;
 
@@ -1135,7 +1234,7 @@
       meta.innerHTML = `<span>${nowStr()}</span>`;
 
       if (role === "bot" && !pending) {
-        addPlayBtn(meta, () => bubble.innerText);
+        addPlayBtn(meta, () => bubble.innerText, langHint);
       }
 
       wrap.appendChild(bubble);
@@ -1148,7 +1247,12 @@
 
     function greet() {
       bubblesFeed.innerHTML = "";
-      appendBubble("bot", "JARVIS online. Smooth voice aur Social Connect Hub (YouTube, Instagram, Facebook) ready hai.");
+      appendBubble(
+        "bot",
+        "JARVIS online! हिंदी में पूछेंगे तो हिंदी में बात होगी, इंग्लिश में पूछेंगे तो इंग्लिश में — और वॉइस इमोशंस भी सक्रिय हैं।",
+        false,
+        "hi"
+      );
     }
 
     function autoSize() {
@@ -1156,23 +1260,41 @@
       chatInput.style.height = Math.min(chatInput.scrollHeight, 130) + "px";
     }
 
+    function buildLanguageGuardedPrompt(userText, targetLang) {
+      if (targetLang === "en") {
+        return `[Reply strictly in clear natural English] ${userText}`;
+      }
+      return `[Reply strictly in Hindi / Hinglish matching the user's Hindi tone] ${userText}`;
+    }
+
     async function sendPrompt(text, silent = false) {
       if (!text || busy) return;
       NovaSpeech.stop();
       NovaSpeech.refreshVoices();
+
+      const detectedLang = detectLanguage(text);
+      lastUserLang = detectedLang;
+      const detectedEmotion = detectEmotion(text);
 
       busy = true;
       sendAction.disabled = true;
       updateJarvisVisualState();
 
       if (!silent) appendBubble("user", text);
-      const bot = appendBubble("bot", "", true);
+      const bot = appendBubble("bot", "", true, detectedLang);
+
+      const payloadMessage = silent ? text : buildLanguageGuardedPrompt(text, detectedLang);
 
       try {
         const res = await fetch("/api/chat/stream", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: text, session_id: sessionId })
+          body: JSON.stringify({
+            message: payloadMessage,
+            session_id: sessionId,
+            lang: detectedLang,
+            emotion: detectedEmotion
+          })
         });
 
         if (!res.ok) {
@@ -1185,8 +1307,10 @@
           const data = await res.json();
           const reply = data.reply || JSON.stringify(data);
           bot.bubble.innerHTML = formatMd(reply);
-          const btn = addPlayBtn(bot.meta, () => reply);
-          if (autoVoice && !silent) NovaSpeech.speak(reply, btn);
+          const btn = addPlayBtn(bot.meta, () => reply, detectedLang);
+          if (autoVoice && !silent) {
+            NovaSpeech.speak(reply, btn, { lang: detectedLang, emotion: detectedEmotion });
+          }
           return;
         }
 
@@ -1203,9 +1327,9 @@
         }
 
         bot.bubble.innerHTML = formatMd(full);
-        const btn = addPlayBtn(bot.meta, () => full);
+        const btn = addPlayBtn(bot.meta, () => full, detectedLang);
         if (autoVoice && !silent && full.trim()) {
-          NovaSpeech.speak(full, btn);
+          NovaSpeech.speak(full, btn, { lang: detectedLang, emotion: detectedEmotion });
         }
       } catch (err) {
         bot.bubble.innerHTML = formatMd(`**Network Error:** ${err.message}`);
@@ -1232,8 +1356,10 @@
         appendBubble(
           "bot",
           nowLinked
-            ? `**${platform}** hub status **Linked** mark kar diya gaya hai. Direct account control ke liye backend OAuth/API token integrate karna hoga.`
-            : `**${platform}** hub status **Not Linked** kar diya gaya hai.`
+            ? `**${platform}** hub status **Linked** mark kar diya gaya hai.`
+            : `**${platform}** hub status **Not Linked** kar diya gaya hai.`,
+          false,
+          lastUserLang
         );
       });
     });
@@ -1249,15 +1375,19 @@
       btn.addEventListener("click", () => {
         const platform = btn.getAttribute("data-platform");
         sidebar.classList.remove("open");
-        sendPrompt(`${platform} ke liye aaj ke 3 engagement/content ideas aur ek caption likho.`);
+        if (lastUserLang === "en") {
+          sendPrompt(`Give 3 content ideas and 1 caption for ${platform}.`);
+        } else {
+          sendPrompt(`${platform} के लिए 3 बेहतरीन कंटेंट आइडिया और 1 कैप्शन दो।`);
+        }
       });
     });
 
-    // Speech Recognition (Mic)
+    // Speech Recognition (Mic) with HI/EN support
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechRec) {
       recognition = new SpeechRec();
-      recognition.lang = "hi-IN";
+      recognition.lang = langModeSelect.value === "en" ? "en-IN" : "hi-IN";
       recognition.interimResults = true;
 
       recognition.onstart = () => {
@@ -1288,6 +1418,20 @@
       };
     }
 
+    langModeSelect.addEventListener("change", () => {
+      if (recognition) {
+        recognition.lang = langModeSelect.value === "en" ? "en-IN" : "hi-IN";
+      }
+      if (langModeSelect.value === "hi" || langModeSelect.value === "en") {
+        lastUserLang = langModeSelect.value;
+      }
+      NovaSpeech.refreshVoices();
+    });
+
+    emotionSelect.addEventListener("change", () => {
+      NovaSpeech.refreshVoices();
+    });
+
     muteBtn.addEventListener("click", () => {
       if (recognition) {
         if (isListening) {
@@ -1296,6 +1440,7 @@
         }
         if (!isMuted) {
           NovaSpeech.stop();
+          recognition.lang = langModeSelect.value === "en" ? "en-IN" : "hi-IN";
           try {
             recognition.start();
             return;
