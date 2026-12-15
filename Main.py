@@ -954,3 +954,427 @@ def social_command():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port, debug=False)
+import json
+import os
+import threading
+import time
+from datetime import datetime, timezone
+from flask import Flask, Response, jsonify, render_template, request, stream_with_context
+
+_NEW_GENAI = None
+_LEGACY_GENAI = None
+
+try:
+    from google import genai as _new_genai_mod
+    _NEW_GENAI = _new_genai_mod
+except ImportError:
+    pass
+
+try:
+    import google.generativeai as _legacy_genai_mod
+    _LEGACY_GENAI = _legacy_genai_mod
+except ImportError:
+    pass
+
+app = Flask(__name__)
+
+GEMINI_API_KEY = (
+    os.environ.get("GEMINI_API_KEY")
+    or os.environ.get("GOOGLE_API_KEY")
+    or ""
+).strip()
+
+PRIMARY_MODEL = (
+    os.environ.get("GEMINI_MODEL")
+    or os.environ.get("MODEL_NAME")
+    or "gemini-2.5-flash"
+).strip()
+
+_RAW_FALLBACKS = os.environ.get(
+    "GEMINI_FALLBACK_MODELS",
+    "gemini-2.5-flash,gemini-2.0-flash,gemini-1.5-flash",
+)
+
+MODEL_CANDIDATES = []
+for m in [PRIMARY_MODEL] + [x.strip() for x in _RAW_FALLBACKS.split(",") if x.strip()]:
+    if m and m not in MODEL_CANDIDATES:
+        MODEL_CANDIDATES.append(m)
+
+STATE_FILE = os.environ.get("SOCIAL_STATE_FILE", "social_hub_state.json").strip()
+
+new_client = None
+if _NEW_GENAI and GEMINI_API_KEY:
+    try:
+        new_client = _NEW_GENAI.Client(api_key=GEMINI_API_KEY)
+    except Exception:
+        new_client = None
+
+if _LEGACY_GENAI and GEMINI_API_KEY:
+    try:
+        _LEGACY_GENAI.configure(api_key=GEMINI_API_KEY)
+    except Exception:
+        pass
+
+state_lock = threading.Lock()
+sessions_lock = threading.Lock()
+chat_sessions = {}
+session_memories = {}
+
+DEFAULT_SOCIAL_STATE = {
+    "YouTube": {"linked": False, "channel_or_handle": "", "updated_at": None},
+    "Instagram": {"linked": False, "channel_or_handle": "", "updated_at": None},
+    "Facebook": {"linked": False, "channel_or_handle": "", "updated_at": None},
+}
+
+
+def load_social_state():
+    with state_lock:
+        if STATE_FILE and os.path.exists(STATE_FILE):
+            try:
+                with open(STATE_FILE, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                return {k: {**v, **(data.get(k) or {})} for k, v in DEFAULT_SOCIAL_STATE.items()}
+            except Exception:
+                pass
+        return {k: dict(v) for k, v in DEFAULT_SOCIAL_STATE.items()}
+
+
+def save_social_state(state):
+    with state_lock:
+        if not STATE_FILE:
+            return
+        try:
+            parent = os.path.dirname(STATE_FILE)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            with open(STATE_FILE, "w", encoding="utf-8") as f:
+                json.dump(state, f, indent=2, ensure_ascii=False)
+        except Exception:
+            pass
+
+
+social_state = load_social_state()
+
+
+def extract_message_and_session(data):
+    payload = data if isinstance(data, dict) else {}
+    message = (
+        payload.get("message")
+        or payload.get("prompt")
+        or payload.get("msg")
+        or payload.get("text")
+        or ""
+    )
+    session_id = (
+        payload.get("session_id")
+        or payload.get("sessionId")
+        or payload.get("thread_id")
+        or "default-nova"
+    )
+    return str(message).strip(), str(session_id).strip() or "default-nova"
+
+
+def get_history(session_id):
+    with sessions_lock:
+        if session_id not in chat_sessions:
+            chat_sessions[session_id] = []
+        return chat_sessions[session_id]
+
+
+def clear_history(session_id):
+    with sessions_lock:
+        chat_sessions[session_id] = []
+
+
+def get_memories(session_id):
+    with sessions_lock:
+        return list(session_memories.get(session_id, []))
+
+
+def set_memories(session_id, mem_list):
+    clean_items = [str(x).strip() for x in (mem_list or []) if str(x).strip()][:30]
+    with sessions_lock:
+        session_memories[session_id] = clean_items
+    return clean_items
+
+
+def build_system_prompt(session_id="default-nova", extra_memories=None):
+    with state_lock:
+        linked_list = [k for k, v in social_state.items() if v.get("linked")]
+    linked_str = ", ".join(linked_list) if linked_list else "None linked yet"
+
+    combined_mem = []
+    for item in get_memories(session_id) + (extra_memories or []):
+        s = str(item).strip()
+        if s and s not in combined_mem:
+            combined_mem.append(s)
+
+    mem_str = "; ".join(combined_mem[:15]) if combined_mem else "None saved"
+    return (
+        "You are NOVA, a fast, intelligent, and responsive AI assistant inside a neural HUD and app. "
+        "Reply quickly, clearly, and naturally in Hindi, Hinglish, or English matching the user's language. "
+        f"User saved memories: {mem_str}. "
+        f"Linked social platforms: {linked_str}."
+    )
+
+
+def build_prompt_with_history(prompt_text, session_id, extra_memories=None):
+    history = get_history(session_id)
+    history.append({"role": "user", "text": prompt_text})
+    recent = history[-10:]
+    transcript = "\n".join(
+        f"{'User' if item['role'] == 'user' else 'NOVA'}: {item['text']}"
+        for item in recent
+    )
+    return f"{build_system_prompt(session_id, extra_memories=extra_memories)}\n\nChat History:\n{transcript}\nNOVA:"
+
+
+def has_any_ai_backend():
+    return bool(GEMINI_API_KEY and (new_client is not None or _LEGACY_GENAI is not None))
+
+
+def is_transient_overload_error(err):
+    msg = str(err or "").lower()
+    return any(
+        k in msg
+        for k in ("503", "unavailable", "high demand", "overloaded", "429", "resource_exhausted", "try again later")
+    )
+
+
+def generate_reply_text(prompt_text, session_id="default-nova", extra_memories=None):
+    if prompt_text.strip().lower() in ("/clear", "clear"):
+        clear_history(session_id)
+        return "Session history cleared."
+
+    if not has_any_ai_backend():
+        return "GEMINI_API_KEY set nahi hai. Render Environment Variables mein `GEMINI_API_KEY` set karein."
+
+    full_prompt = build_prompt_with_history(prompt_text, session_id, extra_memories=extra_memories)
+    last_err = None
+
+    for idx, model_name in enumerate(MODEL_CANDIDATES):
+        try:
+            if new_client is not None:
+                resp = new_client.models.generate_content(model=model_name, contents=full_prompt)
+                reply = (getattr(resp, "text", None) or "").strip() or "Koi jawab nahi mila."
+            else:
+                model = _LEGACY_GENAI.GenerativeModel(model_name)
+                resp = model.generate_content(full_prompt)
+                reply = (getattr(resp, "text", None) or "").strip() or "Koi jawab nahi mila."
+
+            get_history(session_id).append({"role": "assistant", "text": reply})
+            return reply
+        except Exception as exc:
+            last_err = exc
+            if is_transient_overload_error(exc) and idx < len(MODEL_CANDIDATES) - 1:
+                time.sleep(0.2)
+                continue
+            raise
+
+    raise last_err if last_err else RuntimeError("Model request failed.")
+
+
+def stream_reply_chunks(prompt_text, session_id="default-nova", extra_memories=None):
+    if prompt_text.strip().lower() in ("/clear", "clear"):
+        clear_history(session_id)
+        yield "History cleared."
+        return
+
+    if not has_any_ai_backend():
+        yield "GEMINI_API_KEY set nahi hai. Render Environment Variables mein GEMINI_API_KEY set karein."
+        return
+
+    full_prompt = build_prompt_with_history(prompt_text, session_id, extra_memories=extra_memories)
+    collected = []
+    last_err = None
+
+    for idx, model_name in enumerate(MODEL_CANDIDATES):
+        emitted_in_attempt = 0
+        try:
+            if new_client is not None:
+                for chunk in new_client.models.generate_content_stream(model=model_name, contents=full_prompt):
+                    piece = getattr(chunk, "text", None) or ""
+                    if piece:
+                        collected.append(piece)
+                        emitted_in_attempt += 1
+                        yield piece
+            else:
+                model = _LEGACY_GENAI.GenerativeModel(model_name)
+                for chunk in model.generate_content(full_prompt, stream=True):
+                    piece = getattr(chunk, "text", None) or ""
+                    if piece:
+                        collected.append(piece)
+                        emitted_in_attempt += 1
+                        yield piece
+
+            final_reply = "".join(collected).strip()
+            if final_reply:
+                get_history(session_id).append({"role": "assistant", "text": final_reply})
+            return
+        except Exception as exc:
+            last_err = exc
+            if is_transient_overload_error(exc) and idx < len(MODEL_CANDIDATES) - 1:
+                if emitted_in_attempt > 0:
+                    collected.append("\n")
+                    yield "\n"
+                time.sleep(0.2)
+                continue
+            break
+
+    final_reply = "".join(collected).strip()
+    if final_reply:
+        get_history(session_id).append({"role": "assistant", "text": final_reply})
+    if last_err and not final_reply:
+        yield f"\n[Stream Error]: {last_err}"
+
+
+@app.route("/")
+def home():
+    return render_template("index.html")
+
+
+@app.route("/manifest.json")
+def manifest():
+    return jsonify({
+        "name": "NOVA Assistant",
+        "short_name": "NOVA",
+        "start_url": "/?mode=app",
+        "display": "standalone",
+        "background_color": "#030a12",
+        "theme_color": "#030a12",
+        "icons": []
+    })
+
+
+@app.route("/sw.js")
+def service_worker():
+    sw_code = (
+        "self.addEventListener('install', () => self.skipWaiting());\n"
+        "self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));\n"
+    )
+    return Response(sw_code, mimetype="application/javascript; charset=utf-8")
+
+
+@app.route("/health")
+def health():
+    with state_lock:
+        social_copy = {k: dict(v) for k, v in social_state.items()}
+    return jsonify({
+        "status": "ok",
+        "primary_model": PRIMARY_MODEL,
+        "model_candidates": MODEL_CANDIDATES,
+        "ai_configured": has_any_ai_backend(),
+        "social_platforms": social_copy,
+    })
+
+
+@app.route("/api/history/<session_id>", methods=["GET"])
+def get_session_history(session_id):
+    return jsonify({"session_id": session_id, "history": get_history(session_id)})
+
+
+@app.route("/api/memory", methods=["GET", "POST"])
+def memory_endpoint():
+    if request.method == "GET":
+        sid = (request.args.get("session_id") or "default-nova").strip()
+        return jsonify({"session_id": sid, "memories": get_memories(sid)})
+
+    data = request.get_json(silent=True) or {}
+    _, sid = extract_message_and_session(data)
+    incoming = data.get("memories")
+    if isinstance(incoming, list):
+        saved = set_memories(sid, incoming)
+    else:
+        note = str(data.get("note") or data.get("memory") or "").strip()
+        cur = get_memories(sid)
+        if note and note not in cur:
+            cur.insert(0, note)
+        saved = set_memories(sid, cur)
+    return jsonify({"ok": True, "session_id": sid, "memories": saved})
+
+
+@app.route("/api/clear", methods=["POST"])
+def api_clear():
+    data = request.get_json(silent=True) or {}
+    _, session_id = extract_message_and_session(data)
+    clear_history(session_id)
+    return jsonify({"ok": True, "session_id": session_id, "message": "Cleared"})
+
+
+@app.route("/api/chat", methods=["POST"])
+def api_chat():
+    data = request.get_json(silent=True) or {}
+    message, session_id = extract_message_and_session(data)
+    extra_mem = data.get("memories") if isinstance(data.get("memories"), list) else None
+    if not message:
+        return jsonify({"error": "Message khali hai."}), 400
+    try:
+        reply = generate_reply_text(message, session_id=session_id, extra_memories=extra_mem)
+        return jsonify({"reply": reply, "response": reply, "session_id": session_id})
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500
+
+
+@app.route("/api/chat/stream", methods=["POST"])
+def api_chat_stream():
+    data = request.get_json(silent=True) or {}
+    message, session_id = extract_message_and_session(data)
+    extra_mem = data.get("memories") if isinstance(data.get("memories"), list) else None
+    if not message:
+        return Response("Message khali hai.", status=400, mimetype="text/plain; charset=utf-8")
+
+    return Response(
+        stream_with_context(stream_reply_chunks(message, session_id=session_id, extra_memories=extra_mem)),
+        mimetype="text/plain; charset=utf-8",
+    )
+
+
+@app.route("/api/social/status", methods=["GET"])
+def social_status():
+    with state_lock:
+        return jsonify({"platforms": {k: dict(v) for k, v in social_state.items()}})
+
+
+@app.route("/api/social/connect", methods=["POST"])
+def social_connect():
+    data = request.get_json(silent=True) or {}
+    raw_platform = str(data.get("platform") or "").strip()
+    platform_map = {k.lower(): k for k in DEFAULT_SOCIAL_STATE}
+    platform = platform_map.get(raw_platform.lower())
+    if not platform:
+        return jsonify({"error": "Unsupported platform."}), 400
+
+    handle = str(data.get("handle") or "").strip()
+    linked = bool(data.get("linked", True))
+    with state_lock:
+        social_state[platform]["linked"] = linked
+        social_state[platform]["channel_or_handle"] = handle if (handle and linked) else ""
+        social_state[platform]["updated_at"] = datetime.now(timezone.utc).isoformat()
+        snapshot = dict(social_state[platform])
+        full_snapshot = {k: dict(v) for k, v in social_state.items()}
+    save_social_state(full_snapshot)
+    return jsonify({"ok": True, "platform": platform, "state": snapshot})
+
+
+@app.route("/api/social/command", methods=["POST"])
+def social_command():
+    data = request.get_json(silent=True) or {}
+    raw_platform = str(data.get("platform") or "").strip()
+    platform_map = {k.lower(): k for k in DEFAULT_SOCIAL_STATE}
+    platform = platform_map.get(raw_platform.lower())
+    if not platform:
+        return jsonify({"error": "Unsupported platform."}), 400
+
+    instruction = str(data.get("instruction") or "").strip()
+    _, session_id = extract_message_and_session(data)
+    prompt = f"[Social Hub -> {platform}] {instruction or f'Give 3 fast {platform} content ideas and 1 caption.'}"
+    try:
+        reply = generate_reply_text(prompt, session_id=session_id)
+        return jsonify({"ok": True, "platform": platform, "reply": reply})
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port, debug=False)
