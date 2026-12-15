@@ -949,11 +949,6 @@ def social_command():
         return jsonify({"ok": True, "platform": platform, "reply": reply})
     except Exception as exc:
         return jsonify({"error": str(exc)}), 500
-
-
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port, debug=False)
 import json
 import os
 import threading
@@ -1111,9 +1106,9 @@ def build_system_prompt(session_id="default-nova", extra_memories=None):
 
     mem_str = "; ".join(combined_mem[:15]) if combined_mem else "None saved"
     return (
-        "You are NOVA, a fast, intelligent, and responsive AI assistant inside a neural HUD and app. "
-        "Reply quickly, clearly, and naturally in Hindi, Hinglish, or English matching the user's language. "
-        f"User saved memories: {mem_str}. "
+        "You are NOVA, a fast, natural human-like live voice & chat AI assistant. "
+        "Keep spoken-friendly, clear, and concise responses in Hindi, Hinglish, or English matching the user. "
+        f"Saved memories: {mem_str}. "
         f"Linked social platforms: {linked_str}."
     )
 
@@ -1235,22 +1230,44 @@ def home():
 
 @app.route("/manifest.json")
 def manifest():
-    return jsonify({
+    svg_icon = (
+        "data:image/svg+xml,"
+        "%3Csvg xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)' viewBox='0 0 64 64'%3E"
+        "%3Crect width='64' height='64' rx='14' fill='%23030a12'/%3E"
+        "%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2338bdf8' stroke-width='3'/%3E"
+        "%3Ccircle cx='32' cy='32' r='8' fill='%23a855f7'/%3E"
+        "%3C/svg%3E"
+    )
+    payload = {
         "name": "NOVA Assistant",
         "short_name": "NOVA",
+        "id": "/?mode=app",
         "start_url": "/?mode=app",
+        "scope": "/",
         "display": "standalone",
         "background_color": "#030a12",
         "theme_color": "#030a12",
-        "icons": []
-    })
+        "icons": [
+            {
+                "src": svg_icon,
+                "sizes": "any",
+                "type": "image/svg+xml",
+                "purpose": "any"
+            }
+        ]
+    }
+    return Response(json.dumps(payload), mimetype="application/manifest+json; charset=utf-8")
 
 
 @app.route("/sw.js")
 def service_worker():
     sw_code = (
-        "self.addEventListener('install', () => self.skipWaiting());\n"
-        "self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));\n"
+        "self.addEventListener('install', (e) => { self.skipWaiting(); });\n"
+        "self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });\n"
+        "self.addEventListener('fetch', (event) => {\n"
+        "  if (event.request.method !== 'GET') return;\n"
+        "  event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));\n"
+        "});\n"
     )
     return Response(sw_code, mimetype="application/javascript; charset=utf-8")
 
