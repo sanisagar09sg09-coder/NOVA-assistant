@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#030a12" />
   <link rel="manifest" href="/manifest.json" />
-  <title>NOVA // Live Voice HUD</title>
+  <title>NOVA // Assistant HUD</title>
   <style>
     :root {
       --bg-dark: #030a12;
@@ -13,8 +13,8 @@
       --cyan: #38bdf8;
       --cyan-bright: #7dd3fc;
       --violet: #a855f7;
-      --red-end: #ef4444;
       --green: #22c55e;
+      --red-end: #ef4444;
       --border: rgba(56, 189, 248, 0.22);
       --border-bright: rgba(56, 189, 248, 0.65);
       --text: #f0f9ff;
@@ -40,33 +40,19 @@
     }
 
     /* Brain Logo */
-    .nova-brand {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-    }
-
+    .nova-brand { display: flex; align-items: center; gap: 9px; }
     .brain-logo {
-      width: 34px;
-      height: 34px;
-      flex-shrink: 0;
+      width: 34px; height: 34px; flex-shrink: 0;
       filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.5));
       transition: transform 0.2s ease, filter 0.2s ease;
     }
-
     .brain-logo.active {
       transform: scale(1.08);
       filter: drop-shadow(0 0 15px rgba(168, 85, 247, 0.7)) drop-shadow(0 0 12px rgba(56, 189, 248, 0.85));
     }
+    .brand-name { font-size: 16px; font-weight: 800; letter-spacing: 2.5px; color: var(--cyan-bright); }
 
-    .brand-name {
-      font-size: 16px;
-      font-weight: 800;
-      letter-spacing: 2.5px;
-      color: var(--cyan-bright);
-    }
-
-    /* Top Bar */
+    /* Top Bar (Blueprint Row 1 ->) */
     .top-bar {
       min-height: 54px;
       padding: 6px 14px;
@@ -79,431 +65,152 @@
       flex-wrap: wrap;
       z-index: 20;
     }
-
-    .top-left, .top-right {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
+    .top-left, .top-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .status-pill {
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--cyan-bright);
-      padding: 3px 8px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: rgba(8, 24, 42, 0.85);
+      font-size: 11px; font-weight: 700; color: var(--cyan-bright);
+      padding: 3px 8px; border-radius: 999px;
+      border: 1px solid var(--border); background: rgba(8, 24, 42, 0.85);
     }
-
     .mini-btn, .hud-select {
-      padding: 5px 9px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: rgba(8, 24, 42, 0.92);
-      color: var(--text);
-      font-size: 11.5px;
-      font-weight: 600;
-      cursor: pointer;
-      outline: none;
+      padding: 5px 9px; border-radius: 8px; border: 1px solid var(--border);
+      background: rgba(8, 24, 42, 0.92); color: var(--text);
+      font-size: 11.5px; font-weight: 600; cursor: pointer; outline: none;
     }
-
     .mini-btn:hover, .hud-select:hover { border-color: var(--border-bright); }
-    .mini-btn.active {
-      border-color: var(--cyan-bright);
-      background: rgba(2, 132, 199, 0.35);
+    .mini-btn.active { border-color: var(--cyan-bright); background: rgba(2, 132, 199, 0.35); }
+    .upgrade-btn {
+      border-color: rgba(168, 85, 247, 0.65);
+      background: linear-gradient(135deg, rgba(126, 34, 206, 0.45), rgba(2, 132, 199, 0.35));
     }
 
-    /* Main Front Stage */
-    .stage-split {
-      flex: 1;
-      display: flex;
-      min-height: 0;
-    }
+    /* Main Stage */
+    .stage-split { flex: 1; display: flex; min-height: 0; }
 
-    /* Left: NOVA Human Live Voice Panel */
+    /* Left Voice Panel */
     .voice-panel {
-      width: 330px;
+      width: 325px;
       border-right: 1px solid var(--border);
       background: radial-gradient(circle at 50% 34%, rgba(14, 165, 233, 0.14), rgba(3, 10, 18, 0.96) 72%);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      padding: 14px;
-      flex-shrink: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: 14px; flex-shrink: 0;
     }
-
-    .panel-top {
-      width: 100%;
-      display: flex;
-      justify-content: space-between;
-      font-size: 11.5px;
-      color: var(--sub);
-    }
-
-    .canvas-wrap {
-      width: 250px;
-      height: 270px;
-      display: grid;
-      place-items: center;
-    }
-
-    #jarvisCanvas { width: 250px; height: 270px; display: block; }
-
+    .panel-top { width: 100%; display: flex; justify-content: space-between; font-size: 11.5px; color: var(--sub); }
+    .canvas-wrap { width: 245px; height: 260px; display: grid; place-items: center; }
+    #jarvisCanvas { width: 245px; height: 260px; display: block; }
     .identity-block { text-align: center; }
-
-    .nova-title {
-      font-size: 21px;
-      font-weight: 800;
-      letter-spacing: 5px;
-      color: #ffffff;
-    }
-
-    .nova-state {
-      font-size: 12px;
-      color: var(--cyan-bright);
-      margin-top: 3px;
-      font-weight: 600;
-    }
-
+    .nova-title { font-size: 21px; font-weight: 800; letter-spacing: 5px; color: #fff; }
+    .nova-state { font-size: 12px; color: var(--cyan-bright); margin-top: 3px; font-weight: 600; }
     .wave-wrap { width: 185px; height: 34px; margin: 8px auto 4px; }
     #waveCanvas { width: 185px; height: 34px; display: block; }
-
     .voice-hint { font-size: 10.5px; color: var(--sub); margin-bottom: 10px; }
-
-    .call-controls {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 20px;
-    }
-
-    .ctrl-col {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 5px;
-      font-size: 11px;
-      color: #cbd5e1;
-    }
-
+    .call-controls { display: flex; align-items: center; justify-content: center; gap: 20px; }
+    .ctrl-col { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; color: #cbd5e1; }
     .round-btn {
-      width: 48px;
-      height: 48px;
-      border-radius: 50%;
-      border: 1px solid rgba(148, 163, 184, 0.3);
-      background: rgba(15, 23, 42, 0.92);
-      color: #f8fafc;
-      font-size: 17px;
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-      transition: transform 0.14s ease, border-color 0.2s ease;
+      width: 48px; height: 48px; border-radius: 50%;
+      border: 1px solid rgba(148, 163, 184, 0.3); background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc; font-size: 17px; cursor: pointer; display: grid; place-items: center;
     }
+    .round-btn.live-on { border-color: var(--green); background: rgba(34, 197, 94, 0.22); }
+    .round-btn.end-btn { background: var(--red-end); border-color: #f87171; color: #fff; }
 
-    .round-btn:hover { transform: scale(1.05); }
-    .round-btn.live-on {
-      border-color: var(--green);
-      background: rgba(34, 197, 94, 0.22);
-      box-shadow: 0 0 14px rgba(34, 197, 94, 0.35);
-    }
-
-    .round-btn.end-btn {
-      background: var(--red-end);
-      border-color: #f87171;
-      color: #fff;
-    }
-
-    /* Right: Chat Bubbles */
+    /* Chat Column */
     .chat-column { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-
     .bubbles-feed {
-      flex: 1;
-      overflow-y: auto;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      scroll-behavior: smooth;
+      flex: 1; overflow-y: auto; padding: 18px;
+      display: flex; flex-direction: column; gap: 14px; scroll-behavior: smooth;
     }
-
-    @keyframes popIn {
-      from { opacity: 0; transform: translateY(6px) scale(0.99); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
-    }
-
-    .row {
-      max-width: 760px;
-      width: 100%;
-      margin: 0 auto;
-      display: flex;
-      gap: 9px;
-      animation: popIn 0.18s ease forwards;
-    }
-
+    @keyframes popIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .row { max-width: 780px; width: 100%; margin: 0 auto; display: flex; gap: 9px; animation: popIn 0.18s ease forwards; }
     .row.user { justify-content: flex-end; }
     .row.bot { justify-content: flex-start; }
-
-    .b-wrap {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      max-width: min(84%, 600px);
-    }
-
+    .b-wrap { display: flex; flex-direction: column; gap: 4px; max-width: min(84%, 620px); }
     .row.user .b-wrap { align-items: flex-end; }
     .row.bot .b-wrap { align-items: flex-start; }
-
-    .bubble {
-      padding: 11px 14px;
-      border-radius: 15px;
-      font-size: 13.8px;
-      line-height: 1.55;
-      word-break: break-word;
-    }
-
-    .row.user .bubble {
-      background: linear-gradient(135deg, #0284c7, #2563eb);
-      color: #fff;
-      border-bottom-right-radius: 4px;
-      white-space: pre-wrap;
-    }
-
-    .row.bot .bubble {
-      background: rgba(8, 25, 46, 0.92);
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-bottom-left-radius: 4px;
-    }
-
+    .bubble { padding: 11px 14px; border-radius: 15px; font-size: 13.8px; line-height: 1.55; word-break: break-word; }
+    .row.user .bubble { background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; border-bottom-right-radius: 4px; white-space: pre-wrap; }
+    .row.bot .bubble { background: rgba(8, 25, 46, 0.92); border: 1px solid var(--border); color: var(--text); border-bottom-left-radius: 4px; }
     .row.bot .bubble p { margin-bottom: 7px; }
     .row.bot .bubble p:last-child { margin-bottom: 0; }
+    .code-card { margin: 8px 0; border-radius: 9px; overflow: hidden; border: 1px solid var(--border); background: #02070f; }
+    .code-head { display: flex; justify-content: space-between; align-items: center; padding: 5px 10px; background: rgba(10, 31, 56, 0.95); font-size: 11px; color: var(--muted); }
+    .copy-code { background: rgba(56, 189, 248, 0.15); border: 1px solid var(--border); color: #fff; padding: 2px 7px; border-radius: 4px; font-size: 10.5px; cursor: pointer; }
+    .code-card pre { padding: 10px; overflow-x: auto; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+    .b-meta { display: flex; align-items: center; gap: 8px; font-size: 10.5px; color: var(--sub); padding: 0 3px; }
+    .play-line { background: transparent; border: 1px solid transparent; color: var(--sub); font-size: 10.5px; padding: 1px 6px; border-radius: 5px; cursor: pointer; }
+    .play-line.speaking { color: var(--cyan-bright); border-color: var(--border); }
 
-    .code-card {
-      margin: 8px 0;
-      border-radius: 9px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-      background: #02070f;
+    /* Composer + Attachment Chips */
+    .composer-wrap { padding: 8px 18px 14px; border-top: 1px solid var(--border); background: rgba(4, 13, 24, 0.94); }
+    .attachments-strip { max-width: 780px; margin: 0 auto 6px; display: flex; flex-wrap: wrap; gap: 6px; }
+    .att-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 9px; border-radius: 999px; font-size: 11.5px;
+      background: rgba(14, 116, 144, 0.25); border: 1px solid var(--border-bright);
     }
-
-    .code-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 5px 10px;
-      background: rgba(10, 31, 56, 0.95);
-      border-bottom: 1px solid var(--border);
-      font-size: 11px;
-      color: var(--muted);
-    }
-
-    .copy-code {
-      background: rgba(56, 189, 248, 0.15);
-      border: 1px solid var(--border);
-      color: #fff;
-      padding: 2px 7px;
-      border-radius: 4px;
-      font-size: 10.5px;
-      cursor: pointer;
-    }
-
-    .code-card pre {
-      padding: 10px;
-      overflow-x: auto;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 12px;
-      line-height: 1.45;
-    }
-
-    .b-meta {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 10.5px;
-      color: var(--sub);
-      padding: 0 3px;
-    }
-
-    .play-line {
-      background: transparent;
-      border: 1px solid transparent;
-      color: var(--sub);
-      font-size: 10.5px;
-      padding: 1px 6px;
-      border-radius: 5px;
-      cursor: pointer;
-    }
-
-    .play-line:hover, .play-line.speaking {
-      color: var(--cyan-bright);
-      border-color: var(--border);
-      background: rgba(56, 189, 248, 0.1);
-    }
-
-    .composer-wrap {
-      padding: 10px 18px 14px;
-      border-top: 1px solid var(--border);
-      background: rgba(4, 13, 24, 0.94);
-    }
-
+    .att-chip button { background: none; border: none; color: #fca5a5; cursor: pointer; font-weight: 700; }
     .composer-form {
-      max-width: 760px;
-      margin: 0 auto;
-      display: flex;
-      align-items: flex-end;
-      gap: 8px;
-      background: rgba(9, 27, 48, 0.95);
-      border: 1px solid var(--border);
-      border-radius: 13px;
-      padding: 7px 9px 7px 13px;
+      max-width: 780px; margin: 0 auto; display: flex; align-items: flex-end; gap: 8px;
+      background: rgba(9, 27, 48, 0.95); border: 1px solid var(--border); border-radius: 13px; padding: 6px 8px;
     }
-
+    .plus-btn {
+      width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--border-bright);
+      background: rgba(14, 116, 144, 0.25); color: var(--cyan-bright); font-size: 19px; font-weight: 700; cursor: pointer;
+    }
     #chatInput {
-      flex: 1;
-      background: transparent;
-      border: none;
-      color: var(--text);
-      font-family: inherit;
-      font-size: 13.8px;
-      line-height: 1.45;
-      resize: none;
-      max-height: 130px;
-      min-height: 22px;
-      outline: none;
-      padding: 3px 0;
+      flex: 1; background: transparent; border: none; color: var(--text);
+      font-family: inherit; font-size: 13.8px; line-height: 1.45; resize: none; max-height: 130px; min-height: 22px; outline: none; padding: 4px 2px;
     }
-
     .send-action {
-      height: 34px;
-      padding: 0 15px;
-      border-radius: 9px;
-      border: none;
-      background: linear-gradient(135deg, #0284c7, #2563eb);
-      color: #fff;
-      font-weight: 700;
-      font-size: 12.5px;
-      cursor: pointer;
+      height: 34px; padding: 0 15px; border-radius: 9px; border: none;
+      background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; font-weight: 700; font-size: 12.5px; cursor: pointer;
     }
-
     .send-action:disabled { opacity: 0.45; cursor: not-allowed; }
 
-    /* Shift-by-Shift Drawer (Hidden unless opened) */
-    .drawer-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.65);
-      display: none;
-      justify-content: flex-end;
-      z-index: 60;
+    /* Shift-by-Shift Drawer (Blueprint 2 ->) */
+    .drawer-backdrop, .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.68);
+      display: none; justify-content: flex-end; z-index: 60;
     }
-
-    .drawer-backdrop.open { display: flex; }
+    .modal-backdrop { justify-content: center; align-items: center; z-index: 80; }
+    .drawer-backdrop.open, .modal-backdrop.open { display: flex; }
 
     .shift-drawer {
-      width: min(360px, 92vw);
-      height: 100%;
-      background: rgba(5, 16, 29, 0.98);
-      border-left: 1px solid var(--border-bright);
-      padding: 16px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
+      width: min(390px, 94vw); height: 100%;
+      background: rgba(5, 16, 29, 0.98); border-left: 1px solid var(--border-bright);
+      padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto;
     }
-
-    .drawer-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 10px;
+    .drawer-top { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .drawer-search {
+      flex: 1; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border);
+      background: rgba(3, 10, 18, 0.9); color: var(--text); font-size: 12px; outline: none;
     }
-
-    .sec-title {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 1px;
-      text-transform: uppercase;
-      color: var(--muted);
+    .nav-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .nav-tab {
+      padding: 6px; border-radius: 8px; border: 1px solid var(--border);
+      background: rgba(8, 24, 42, 0.85); color: var(--text); font-size: 11.5px; font-weight: 600; cursor: pointer;
     }
-
-    .shift-card {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-      background: rgba(8, 24, 42, 0.85);
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
+    .nav-tab.active { border-color: var(--cyan-bright); background: rgba(2, 132, 199, 0.35); }
+    .drawer-body { flex: 1; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+    .card {
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+      background: rgba(8, 24, 42, 0.85); display: flex; flex-direction: column; gap: 7px; font-size: 12px;
     }
-
-    .history-item, .prompt-chip {
-      text-align: left;
-      padding: 7px 9px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: rgba(12, 32, 56, 0.85);
-      color: #e2e8f0;
-      font-size: 11.8px;
-      cursor: pointer;
+    .btn-sm {
+      padding: 5px 8px; border-radius: 7px; border: 1px solid var(--border);
+      background: rgba(15, 35, 70, 0.9); color: var(--text); font-size: 11.5px; cursor: pointer;
     }
-
-    .history-item.active {
-      border-color: var(--cyan-bright);
-      background: rgba(2, 132, 199, 0.25);
+    .setting-footer {
+      border-top: 1px solid var(--border); padding-top: 10px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
-
-    .mem-input {
-      flex: 1;
-      padding: 6px 8px;
-      border-radius: 7px;
-      border: 1px solid var(--border);
-      background: rgba(3, 10, 18, 0.92);
-      color: var(--text);
-      font-size: 11.5px;
-      outline: none;
-    }
-
-    .mem-pill {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 6px;
-      font-size: 11.5px;
-      padding: 5px 8px;
-      border-radius: 7px;
-      background: rgba(15, 35, 70, 0.75);
-    }
-
-    .soc-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-    }
-
-    .soc-btn {
-      padding: 4px 8px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: rgba(15, 35, 70, 0.85);
-      color: var(--text);
-      font-size: 11px;
-      cursor: pointer;
+    .modal-card {
+      width: min(420px, 92vw); border: 1px solid var(--border-bright); border-radius: 14px;
+      background: rgba(5, 16, 29, 0.99); padding: 16px; display: flex; flex-direction: column; gap: 10px;
     }
 
     @media (max-width: 820px) {
       .stage-split { flex-direction: column; overflow-y: auto; }
-      .voice-panel {
-        width: 100%;
-        border-right: none;
-        border-bottom: 1px solid var(--border);
-        padding: 10px;
-      }
+      .voice-panel { width: 100%; border-right: none; border-bottom: 1px solid var(--border); padding: 10px; }
       .canvas-wrap { width: 190px; height: 195px; }
       #jarvisCanvas { width: 190px; height: 195px; }
       .chat-column { min-height: 360px; }
@@ -514,7 +221,7 @@
   <header class="top-bar">
     <div class="top-left">
       <div class="nova-brand">
-        <svg class="brain-logo" id="brainLogo" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg class="brain-logo" id="brainLogo" viewBox="0 0 64 64" fill="none">
           <defs>
             <linearGradient id="brainGrad" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
               <stop offset="0%" stop-color="#7dd3fc" />
@@ -534,6 +241,8 @@
     </div>
 
     <div class="top-right">
+      <button type="button" class="mini-btn upgrade-btn" id="topUpgradeBtn">✦ Upgrade</button>
+      <button type="button" class="mini-btn" id="accountBtn">✉ Email</button>
       <button type="button" class="mini-btn" id="installAppBtn">⬇ Get App</button>
       <button type="button" class="mini-btn" id="openNovaAppBtn">🚀 Nova App</button>
       <select id="langModeSelect" class="hud-select">
@@ -549,37 +258,30 @@
         <option value="serious">🎯 Serious</option>
       </select>
       <button type="button" class="mini-btn active" id="autoVoiceBtn">🔊 Voice: ON</button>
-      <button type="button" class="mini-btn" id="openDrawerBtn">⚙ Shift Drawer</button>
+      <button type="button" class="mini-btn" id="openDrawerBtn">☰ Nova Menu</button>
     </div>
   </header>
 
   <div class="stage-split">
     <section class="voice-panel">
       <div class="panel-top">
-        <span>Human Live Voice-to-Speech</span>
+        <span>Live Voice-to-Speech</span>
         <span id="callTimer">00:00</span>
       </div>
-
-      <div class="canvas-wrap">
-        <canvas id="jarvisCanvas" width="250" height="270"></canvas>
-      </div>
-
+      <div class="canvas-wrap"><canvas id="jarvisCanvas" width="245" height="260"></canvas></div>
       <div class="identity-block">
         <div class="nova-title">NOVA</div>
         <div class="nova-state" id="novaState">• Ready</div>
-        <div class="wave-wrap">
-          <canvas id="waveCanvas" width="185" height="34"></canvas>
-        </div>
-        <div class="voice-hint">Bolne ke liye Live Mic on karein • Bolte hi voice rukegi</div>
+        <div class="wave-wrap"><canvas id="waveCanvas" width="185" height="34"></canvas></div>
+        <div class="voice-hint">Bolne par NOVA ki voice apne aap rukegi</div>
       </div>
-
       <div class="call-controls">
         <div class="ctrl-col">
-          <button type="button" class="round-btn" id="liveMicBtn" title="Toggle Live Voice-to-Speech">🎙</button>
+          <button type="button" class="round-btn" id="liveMicBtn">🎙</button>
           <span id="liveMicLabel">Live Mic</span>
         </div>
         <div class="ctrl-col">
-          <button type="button" class="round-btn end-btn" id="stopVoiceBtn" title="Stop Voice">✕</button>
+          <button type="button" class="round-btn end-btn" id="stopVoiceBtn">✕</button>
           <span>Stop</span>
         </div>
       </div>
@@ -588,796 +290,423 @@
     <section class="chat-column">
       <main class="bubbles-feed" id="bubblesFeed"></main>
       <div class="composer-wrap">
+        <div class="attachments-strip" id="attachmentsStrip"></div>
         <form class="composer-form" id="composerForm">
-          <textarea id="chatInput" rows="1" placeholder="NOVA से बोलें या लिखें..." required></textarea>
+          <button type="button" class="plus-btn" id="plusUploadBtn" title="Upload Files">+</button>
+          <input type="file" id="fileUploadInput" multiple accept="image/*,.pdf,.txt,.csv,.json,.md,.doc,.docx" hidden />
+          <textarea id="chatInput" rows="1" placeholder="+ Ask Nova (file attach karein ya likhein)..." required></textarea>
           <button type="submit" class="send-action" id="sendAction">Send</button>
         </form>
       </div>
     </section>
   </div>
 
-  <!-- Shift-by-Shift Drawer for Secondary Features -->
+  <!-- Blueprint Drawer (2 ->) -->
   <div class="drawer-backdrop" id="drawerBackdrop">
-    <aside class="shift-drawer" id="shiftDrawer">
-      <div class="drawer-head">
-        <strong>⚙ Shift-by-Shift Controls</strong>
-        <button type="button" class="soc-btn" id="closeDrawerBtn">✕ Close</button>
+    <aside class="shift-drawer">
+      <div class="drawer-top">
+        <strong>Nova</strong>
+        <input type="search" class="drawer-search" id="drawerSearch" placeholder="🔍 Search history, library, notes..." />
+        <button type="button" class="btn-sm" id="closeDrawerBtn">✕</button>
       </div>
 
-      <div class="shift-card">
-        <div class="sec-title">Chat Sessions &amp; History</div>
-        <div style="display:flex; gap:6px;">
-          <button type="button" class="soc-btn" style="flex:1;" id="newSessionBtn">+ New Chat</button>
-          <button type="button" class="soc-btn" style="flex:1;" id="clearChatBtn">🗑 Clear</button>
-        </div>
-        <div id="historyList" style="display:flex; flex-direction:column; gap:5px;"></div>
+      <div class="nav-tabs" id="drawerTabs">
+        <button type="button" class="nav-tab active" data-tab="history">History</button>
+        <button type="button" class="nav-tab" data-tab="library">Library</button>
+        <button type="button" class="nav-tab" data-tab="image">Image</button>
+        <button type="button" class="nav-tab" data-tab="scheduled">Scheduled</button>
+        <button type="button" class="nav-tab" data-tab="students">Students</button>
+        <button type="button" class="nav-tab" data-tab="notebook">Notebook</button>
+        <button type="button" class="nav-tab" data-tab="more">More</button>
       </div>
 
-      <div class="shift-card">
-        <div class="sec-title">NOVA Memory</div>
-        <div style="display:flex; gap:5px;">
-          <input type="text" id="memoryInput" class="mem-input" placeholder="Yaad rakhne wali baat..." />
-          <button type="button" class="soc-btn" id="saveMemBtn">Save</button>
-        </div>
-        <div id="memoryList" style="display:flex; flex-direction:column; gap:5px;"></div>
-      </div>
+      <div class="drawer-body" id="drawerBody"></div>
 
-      <div class="shift-card">
-        <div class="sec-title">Social Hub</div>
-        <div class="soc-row">
-          <span>▶ YouTube</span>
-          <div style="display:flex; gap:4px;">
-            <span id="badge-YouTube" style="font-size:10.5px;color:var(--sub);">Off</span>
-            <button type="button" class="soc-btn connect-btn" data-platform="YouTube">Link</button>
-            <button type="button" class="soc-btn cmd-btn" data-platform="YouTube">Cmd</button>
-          </div>
+      <div class="setting-footer">
+        <div>
+          <div style="font-size:12px;font-weight:700;">Setting (Upgrade Plan)</div>
+          <div style="font-size:10.5px;color:var(--sub);" id="planLabel">Plan: Free Core</div>
         </div>
-        <div class="soc-row">
-          <span>◎ Instagram</span>
-          <div style="display:flex; gap:4px;">
-            <span id="badge-Instagram" style="font-size:10.5px;color:var(--sub);">Off</span>
-            <button type="button" class="soc-btn connect-btn" data-platform="Instagram">Link</button>
-            <button type="button" class="soc-btn cmd-btn" data-platform="Instagram">Cmd</button>
-          </div>
-        </div>
-        <div class="soc-row">
-          <span>f Facebook</span>
-          <div style="display:flex; gap:4px;">
-            <span id="badge-Facebook" style="font-size:10.5px;color:var(--sub);">Off</span>
-            <button type="button" class="soc-btn connect-btn" data-platform="Facebook">Link</button>
-            <button type="button" class="soc-btn cmd-btn" data-platform="Facebook">Cmd</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="shift-card">
-        <div class="sec-title">Quick Prompts</div>
-        <button type="button" class="prompt-chip" data-prompt="नमस्ते नोवा! आज के लिए 3 तेज़ पॉइंट बताओ।">⚡ हिंदी तेज़ पॉइंट</button>
-        <button type="button" class="prompt-chip" data-prompt="Hello NOVA! Give me a quick 3-step plan.">🌐 English Quick Plan</button>
+        <button type="button" class="mini-btn upgrade-btn" id="drawerUpgradeBtn">Upgrade</button>
       </div>
     </aside>
   </div>
 
+  <!-- Account / Upgrade Modal -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong id="modalTitle">NOVA Account</strong>
+        <button type="button" class="btn-sm" id="closeModalBtn">✕</button>
+      </div>
+      <div id="modalContent" style="font-size:12.5px;display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
   <script>
-    const SESS_KEY = "nova_sessions_v2";
-    const ACTIVE_KEY = "nova_active_v2";
-    const MEM_KEY = "nova_memories_v2";
+    const SESS_KEY = "nova_sessions_v3", ACTIVE_KEY = "nova_active_v3", MEM_KEY = "nova_memories_v3",
+          LIB_KEY = "nova_library_v3", SCHED_KEY = "nova_scheduled_v3", PLAN_KEY = "nova_plan_v3", EMAIL_KEY = "nova_email_v3";
 
-    const bubblesFeed = document.getElementById("bubblesFeed");
-    const composerForm = document.getElementById("composerForm");
-    const chatInput = document.getElementById("chatInput");
-    const sendAction = document.getElementById("sendAction");
-    const liveMicBtn = document.getElementById("liveMicBtn");
-    const liveMicLabel = document.getElementById("liveMicLabel");
-    const stopVoiceBtn = document.getElementById("stopVoiceBtn");
-    const autoVoiceBtn = document.getElementById("autoVoiceBtn");
-    const clearChatBtn = document.getElementById("clearChatBtn");
-    const newSessionBtn = document.getElementById("newSessionBtn");
-    const openDrawerBtn = document.getElementById("openDrawerBtn");
-    const closeDrawerBtn = document.getElementById("closeDrawerBtn");
-    const drawerBackdrop = document.getElementById("drawerBackdrop");
-    const novaState = document.getElementById("novaState");
-    const callTimer = document.getElementById("callTimer");
-    const langModeSelect = document.getElementById("langModeSelect");
-    const emotionSelect = document.getElementById("emotionSelect");
-    const historyList = document.getElementById("historyList");
-    const memoryInput = document.getElementById("memoryInput");
-    const saveMemBtn = document.getElementById("saveMemBtn");
-    const memoryList = document.getElementById("memoryList");
-    const installAppBtn = document.getElementById("installAppBtn");
-    const openNovaAppBtn = document.getElementById("openNovaAppBtn");
-    const modeBadge = document.getElementById("modeBadge");
-    const brainLogo = document.getElementById("brainLogo");
+    const bubblesFeed = document.getElementById("bubblesFeed"), composerForm = document.getElementById("composerForm"),
+          chatInput = document.getElementById("chatInput"), sendAction = document.getElementById("sendAction"),
+          plusUploadBtn = document.getElementById("plusUploadBtn"), fileUploadInput = document.getElementById("fileUploadInput"),
+          attachmentsStrip = document.getElementById("attachmentsStrip"), liveMicBtn = document.getElementById("liveMicBtn"),
+          liveMicLabel = document.getElementById("liveMicLabel"), stopVoiceBtn = document.getElementById("stopVoiceBtn"),
+          autoVoiceBtn = document.getElementById("autoVoiceBtn"), openDrawerBtn = document.getElementById("openDrawerBtn"),
+          closeDrawerBtn = document.getElementById("closeDrawerBtn"), drawerBackdrop = document.getElementById("drawerBackdrop"),
+          drawerSearch = document.getElementById("drawerSearch"), drawerBody = document.getElementById("drawerBody"),
+          novaState = document.getElementById("novaState"), callTimer = document.getElementById("callTimer"),
+          langModeSelect = document.getElementById("langModeSelect"), emotionSelect = document.getElementById("emotionSelect"),
+          installAppBtn = document.getElementById("installAppBtn"), openNovaAppBtn = document.getElementById("openNovaAppBtn"),
+          modeBadge = document.getElementById("modeBadge"), brainLogo = document.getElementById("brainLogo"),
+          planLabel = document.getElementById("planLabel"), modalBackdrop = document.getElementById("modalBackdrop"),
+          modalTitle = document.getElementById("modalTitle"), modalContent = document.getElementById("modalContent");
 
-    const jCanvas = document.getElementById("jarvisCanvas");
-    const jCtx = jCanvas.getContext("2d");
-    const wCanvas = document.getElementById("waveCanvas");
-    const wCtx = wCanvas.getContext("2d");
+    const jCanvas = document.getElementById("jarvisCanvas"), jCtx = jCanvas.getContext("2d");
+    const wCanvas = document.getElementById("waveCanvas"), wCtx = wCanvas.getContext("2d");
 
-    let sessions = loadSessions();
-    let activeSessionId = localStorage.getItem(ACTIVE_KEY) || Object.keys(sessions)[0] || newSessionObj().id;
-    if (!sessions[activeSessionId]) {
-      const s = newSessionObj();
-      sessions[s.id] = s;
-      activeSessionId = s.id;
+    let sessions = loadJson(SESS_KEY, {});
+    let activeSessionId = localStorage.getItem(ACTIVE_KEY) || Object.keys(sessions)[0] || createSession().id;
+    if (!sessions[activeSessionId]) { const s = createSession(); sessions[s.id] = s; activeSessionId = s.id; }
+    let memories = loadJson(MEM_KEY, []), library = loadJson(LIB_KEY, []), scheduled = loadJson(SCHED_KEY, []);
+    let planTier = localStorage.getItem(PLAN_KEY) || "Free Core";
+    let userEmail = localStorage.getItem(EMAIL_KEY) || "";
+    let pendingFiles = [], activeTab = "history", searchQuery = "";
+    let busy = false, autoVoice = true, liveMode = false, isListening = false, isSpeakingNow = false;
+    let recognition = null, secondsElapsed = 0, lastUserLang = "hi", deferredInstallPrompt = null;
+    let socialStatus = { YouTube: false, Instagram: false, Facebook: false };
+
+    function loadJson(k, def) { try { return JSON.parse(localStorage.getItem(k) || JSON.stringify(def)); } catch { return def; } }
+    function saveJson(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+    function nowStr() { return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
+    function esc(s) { return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+    function createSession() {
+      const id = "nova-" + Math.random().toString(36).slice(2, 8);
+      return { id, title: "NOVA Chat", updatedAt: Date.now(), messages: [{ role: "bot", text: "NOVA ready hai. + se file attach karein ya Live Mic se baat karein.", time: nowStr(), lang: "hi" }] };
     }
 
-    let memories = loadMemories();
-    let busy = false;
-    let autoVoice = true;
-    let liveConversationMode = false;
-    let isListening = false;
-    let isSpeakingNow = false;
-    let recognition = null;
-    let secondsElapsed = 0;
-    let lastUserLang = "hi";
-    let deferredInstallPrompt = null;
+    function updatePlanUI() { planLabel.textContent = `Plan: ${planTier}`; }
+    updatePlanUI();
 
-    /* App Mode & PWA Install */
+    /* PWA & App Mode */
     const params = new URLSearchParams(window.location.search);
     const isStandaloneApp = window.matchMedia("(display-mode: standalone)").matches || params.get("mode") === "app";
-    if (isStandaloneApp) {
-      modeBadge.textContent = "● NOVA APP MODE";
-      openNovaAppBtn.textContent = "🌐 Web Mode";
-    }
+    if (isStandaloneApp) { modeBadge.textContent = "● NOVA APP MODE"; openNovaAppBtn.textContent = "🌐 Web Mode"; }
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
-    }
-
-    window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
-      deferredInstallPrompt = e;
-      installAppBtn.textContent = "⬇ Install App";
-    });
-
+    window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; installAppBtn.textContent = "⬇ Install App"; });
     installAppBtn.addEventListener("click", async () => {
       if (deferredInstallPrompt) {
         deferredInstallPrompt.prompt();
-        const choice = await deferredInstallPrompt.userChoice.catch(() => null);
+        await deferredInstallPrompt.userChoice.catch(() => {});
         deferredInstallPrompt = null;
-        if (choice && choice.outcome === "accepted") {
-          installAppBtn.textContent = "✓ App Installed";
-          return;
-        }
-      }
-      const isAndroid = /Android/i.test(navigator.userAgent);
-      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-      const guide = isAndroid
-        ? "Chrome ke upar **⋮ (3 dots)** par tap karein aur **Install app** ya **Add to Home screen** chunein."
-        : isIOS
-          ? "Safari mein **Share (↑)** button dabayein aur **Add to Home Screen** chunein."
-          : "Address bar ke right side **Install** icon ya browser menu se **Install NOVA** chunein, ya **🚀 Nova App** dabayein.";
-      appendBubble("bot", guide, false, lastUserLang, nowStr(), false);
-    });
-
-    openNovaAppBtn.addEventListener("click", () => {
-      const url = new URL(window.location.href);
-      if (isStandaloneApp) {
-        url.searchParams.delete("mode");
-        window.location.href = url.toString();
-      } else {
-        url.searchParams.set("mode", "app");
-        window.open(url.toString(), "_blank", "noopener,noreferrer");
-      }
-    });
-
-    /* Drawer Toggle */
-    openDrawerBtn.addEventListener("click", () => drawerBackdrop.classList.add("open"));
-    closeDrawerBtn.addEventListener("click", () => drawerBackdrop.classList.remove("open"));
-    drawerBackdrop.addEventListener("click", (e) => {
-      if (e.target === drawerBackdrop) drawerBackdrop.classList.remove("open");
-    });
-
-    function newSessionObj() {
-      const id = "nova-" + Math.random().toString(36).slice(2, 8);
-      return {
-        id,
-        title: "NOVA Session",
-        updatedAt: Date.now(),
-        messages: [
-          {
-            role: "bot",
-            text: "NOVA Live Voice ready hai. 🎙 Live Mic on karke seedha baat karein ya yahan likhein.",
-            time: nowStr(),
-            lang: "hi"
-          }
-        ]
-      };
-    }
-
-    function loadSessions() {
-      try { return JSON.parse(localStorage.getItem(SESS_KEY) || "{}") || {}; } catch { return {}; }
-    }
-
-    function saveSessions() {
-      try {
-        localStorage.setItem(SESS_KEY, JSON.stringify(sessions));
-        localStorage.setItem(ACTIVE_KEY, activeSessionId);
-      } catch {}
-    }
-
-    function loadMemories() {
-      try { return JSON.parse(localStorage.getItem(MEM_KEY) || "[]") || []; } catch { return []; }
-    }
-
-    function saveMemories() {
-      try { localStorage.setItem(MEM_KEY, JSON.stringify(memories)); } catch {}
-      renderMemories();
-      fetch("/api/memory", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: activeSessionId, memories })
-      }).catch(() => {});
-    }
-
-    function renderMemories() {
-      memoryList.innerHTML = "";
-      if (!memories.length) {
-        memoryList.innerHTML = `<div style="font-size:11px;color:var(--sub);">Koi saved memory nahi hai.</div>`;
         return;
       }
-      memories.forEach((m, idx) => {
-        const div = document.createElement("div");
-        div.className = "mem-pill";
-        div.innerHTML = `<span>${esc(m)}</span><button type="button" class="soc-btn" data-del="${idx}">✕</button>`;
-        memoryList.appendChild(div);
-      });
-    }
-
-    memoryList.addEventListener("click", (e) => {
-      const b = e.target.closest("[data-del]");
-      if (!b) return;
-      memories.splice(Number(b.getAttribute("data-del")), 1);
-      saveMemories();
+      appendBubble("bot", "Chrome/Edge menu se **Install app / Add to Home screen** chunein ya **🚀 Nova App** dabayein.", false, lastUserLang, nowStr(), false);
+    });
+    openNovaAppBtn.addEventListener("click", () => {
+      const u = new URL(window.location.href);
+      if (isStandaloneApp) { u.searchParams.delete("mode"); window.location.href = u.toString(); }
+      else { u.searchParams.set("mode", "app"); window.open(u.toString(), "_blank", "noopener,noreferrer"); }
     });
 
-    saveMemBtn.addEventListener("click", () => {
-      const v = memoryInput.value.trim();
-      if (!v) return;
-      memories.unshift(v);
-      memories = memories.slice(0, 25);
-      memoryInput.value = "";
-      saveMemories();
+    /* Modals */
+    function openUpgradeModal() {
+      modalTitle.textContent = "Upgrade NOVA Plan";
+      modalContent.innerHTML = `
+        <div>Current Plan: <strong>${esc(planTier)}</strong></div>
+        <button type="button" class="btn-sm" id="setProBtn">Activate NOVA Pro (Priority Models + Unlimited Notes)</button>
+        <button type="button" class="btn-sm" id="setFreeBtn">Switch to Free Core</button>
+      `;
+      modalBackdrop.classList.add("open");
+      document.getElementById("setProBtn").onclick = () => { planTier = "NOVA Pro"; localStorage.setItem(PLAN_KEY, planTier); updatePlanUI(); modalBackdrop.classList.remove("open"); };
+      document.getElementById("setFreeBtn").onclick = () => { planTier = "Free Core"; localStorage.setItem(PLAN_KEY, planTier); updatePlanUI(); modalBackdrop.classList.remove("open"); };
+    }
+    document.getElementById("topUpgradeBtn").onclick = openUpgradeModal;
+    document.getElementById("drawerUpgradeBtn").onclick = openUpgradeModal;
+    document.getElementById("accountBtn").onclick = () => {
+      modalTitle.textContent = "Account / Email";
+      modalContent.innerHTML = `
+        <input id="emailInput" class="drawer-search" type="email" value="${esc(userEmail)}" placeholder="apna@email.com" />
+        <button type="button" class="btn-sm" id="saveEmailBtn">Save Email</button>
+      `;
+      modalBackdrop.classList.add("open");
+      document.getElementById("saveEmailBtn").onclick = () => {
+        userEmail = document.getElementById("emailInput").value.trim();
+        localStorage.setItem(EMAIL_KEY, userEmail);
+        modalBackdrop.classList.remove("open");
+      };
+    };
+    document.getElementById("closeModalBtn").onclick = () => modalBackdrop.classList.remove("open");
+
+    /* Drawer Navigation */
+    openDrawerBtn.onclick = () => { renderDrawer(); drawerBackdrop.classList.add("open"); };
+    closeDrawerBtn.onclick = () => drawerBackdrop.classList.remove("open");
+    drawerBackdrop.onclick = (e) => { if (e.target === drawerBackdrop) drawerBackdrop.classList.remove("open"); };
+    drawerSearch.oninput = () => { searchQuery = drawerSearch.value.trim().toLowerCase(); renderDrawer(); };
+    document.querySelectorAll(".nav-tab").forEach((t) => {
+      t.onclick = () => {
+        activeTab = t.getAttribute("data-tab");
+        document.querySelectorAll(".nav-tab").forEach((x) => x.classList.toggle("active", x === t));
+        renderDrawer();
+      };
     });
 
-    function renderHistoryList() {
-      historyList.innerHTML = "";
-      Object.values(sessions)
-        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
-        .slice(0, 10)
-        .forEach((s) => {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "history-item" + (s.id === activeSessionId ? " active" : "");
-          btn.textContent = s.title || s.id;
-          btn.addEventListener("click", () => {
-            if (busy) return;
-            NovaSpeech.stop();
-            activeSessionId = s.id;
-            saveSessions();
-            renderActiveSession();
-            drawerBackdrop.classList.remove("open");
-          });
-          historyList.appendChild(btn);
-        });
-    }
-
-    setInterval(() => {
-      secondsElapsed += 1;
-      const m = String(Math.floor(secondsElapsed / 60)).padStart(2, "0");
-      const s = String(secondsElapsed % 60).padStart(2, "0");
-      callTimer.textContent = `${m}:${s}`;
-    }, 1000);
-
-    function detectLanguage(text) {
-      const mode = langModeSelect.value;
-      if (mode === "hi" || mode === "en") return mode;
-      const str = String(text || "").trim();
-      if (!str) return lastUserLang;
-      if (/[\u0900-\u097F]/.test(str)) return "hi";
-      if (/\b(kya|hai|hain|hoon|hu|karo|karna|batao|bataiye|nahi|haan|acha|kaise|kyun|mera|meri|tum|aap|main|mein|aur|se|ko|ka|ki|ke|liye|yaar|dost|nova)\b/i.test(str)) return "hi";
-      if (/[a-zA-Z]/.test(str)) return "en";
-      return lastUserLang;
-    }
-
-    function detectEmotion(text) {
-      const chosen = emotionSelect.value;
-      if (chosen !== "auto") return chosen;
-      const s = String(text || "").toLowerCase();
-      if (/[!⚡🔥🚀]|(fast|tez|mast|great|awesome|shandar)/i.test(s)) return "energetic";
-      if (/(calm|peace|relax|dhire|aaram|sorry)/i.test(s)) return "calm";
-      if (/(error|warning|risk|serious|alert|dhyan)/i.test(s)) return "serious";
-      return "warm";
-    }
-
-    function emotionProfile(emotion) {
-      switch (emotion) {
-        case "energetic": return { rate: 1.12, pitch: 1.14, label: "⚡ Energetic" };
-        case "calm": return { rate: 0.9, pitch: 0.94, label: "🌊 Calm" };
-        case "serious": return { rate: 0.97, pitch: 0.88, label: "🎯 Serious" };
-        case "warm":
-        default: return { rate: 1.0, pitch: 1.05, label: "💛 Warm" };
-      }
-    }
-
-    function updateVisualState(extra = "") {
-      brainLogo.classList.toggle("active", isSpeakingNow || isListening || busy);
-      liveMicBtn.classList.toggle("live-on", liveConversationMode || isListening);
-      liveMicLabel.textContent = liveConversationMode ? "Live ON" : "Live Mic";
-      if (isSpeakingNow) novaState.textContent = extra ? `• Speaking (${extra})` : "• Speaking";
-      else if (isListening) novaState.textContent = "• Listening Live";
-      else if (busy) novaState.textContent = "• Thinking";
-      else if (liveConversationMode) novaState.textContent = "• Live Standby";
-      else novaState.textContent = "• Ready";
-    }
-
-    /* Particle Bust + Waveform */
-    const particles = [];
-    function insideBust(nx, ny) {
-      const headDx = nx / 0.23, headDy = (ny + 0.42) / 0.30;
-      if (headDx * headDx + headDy * headDy <= 1.0) return true;
-      if (Math.abs(nx) <= 0.105 && ny > -0.16 && ny <= -0.01) return true;
-      if (ny > -0.03 && ny <= 0.72) {
-        const t = (ny + 0.03) / 0.75;
-        const halfWidth = 0.20 + Math.sin(Math.min(1, t) * Math.PI * 0.65) * 0.56;
-        if (Math.abs(nx) <= halfWidth) {
-          const shoulderCurve = Math.pow(Math.abs(nx) / Math.max(0.25, halfWidth), 2.4) * 0.16;
-          if (ny >= -0.02 + shoulderCurve) return true;
-        }
-      }
-      return false;
-    }
-
-    for (let i = 0, tries = 0; i < 1200 && tries < 24000; tries++) {
-      const nx = Math.random() * 2 - 1, ny = Math.random() * 2 - 1;
-      if (insideBust(nx, ny)) {
-        particles.push({ nx, ny, phase: Math.random() * Math.PI * 2, speed: 0.8 + Math.random() * 1.3, size: 1.05 + Math.random() * 0.6, alpha: 0.28 + Math.random() * 0.7 });
-        i++;
-      }
-    }
-
-    function drawScene(t) {
-      const w = jCanvas.width, h = jCanvas.height;
-      jCtx.clearRect(0, 0, w, h);
-      const cx = w / 2, cy = h * 0.48, floatY = Math.sin(t * 1.7) * 5;
-      const boost = isSpeakingNow || isListening || busy ? 1.5 : 1.0;
-
-      jCtx.strokeStyle = "rgba(56, 189, 248, 0.28)";
-      jCtx.lineWidth = 1.2;
-      jCtx.beginPath();
-      jCtx.arc(cx, cy + floatY * 0.4, 96, 0, Math.PI * 2);
-      jCtx.stroke();
-
-      for (let i = 0; i < particles.length; i++) {
-        const p = particles[i];
-        const shimmer = 0.55 + 0.45 * Math.sin(t * p.speed * boost + p.phase);
-        const px = cx + p.nx * 108 + Math.sin(t * 2 + p.phase) * 1.1;
-        const py = cy + 5 + p.ny * 102 + floatY + Math.cos(t * 1.8 + p.phase) * 1.1;
-        jCtx.fillStyle = `rgba(125, 211, 252, ${(p.alpha * shimmer).toFixed(3)})`;
-        jCtx.beginPath();
-        jCtx.arc(px, py, p.size, 0, Math.PI * 2);
-        jCtx.fill();
-      }
-
-      const bars = 32, gap = wCanvas.width / bars, mid = wCanvas.height / 2;
-      wCtx.clearRect(0, 0, wCanvas.width, wCanvas.height);
-      const amp = isSpeakingNow ? 12 : isListening ? 10 : 3;
-      for (let i = 0; i < bars; i++) {
-        const env = Math.sin((i / (bars - 1)) * Math.PI);
-        const wave = Math.abs(Math.sin(t * (isSpeakingNow ? 11 : 4.5) + i * 0.4));
-        const bh = Math.max(3, amp * env * (0.3 + wave * 0.7));
-        wCtx.fillStyle = isSpeakingNow ? "rgba(125, 211, 252, 0.92)" : "rgba(56, 189, 248, 0.52)";
-        wCtx.beginPath();
-        wCtx.roundRect(i * gap + gap * 0.25, mid - bh, Math.max(2, gap * 0.45), bh * 2, 2);
-        wCtx.fill();
-      }
-      requestAnimationFrame((ms) => drawScene(ms / 1000));
-    }
-    requestAnimationFrame((ms) => drawScene(ms / 1000));
-
-    /* Live Voice-to-Speech (TTS + Continuous Mic) */
-    const NovaSpeech = (() => {
-      const supported = typeof window !== "undefined" && "speechSynthesis" in window;
-      let voices = [], queue = [], activeBtn = null, token = 0;
-      let currentLang = "hi", currentProfile = emotionProfile("warm");
-
-      function refreshVoices() {
-        if (!supported) return;
-        const list = window.speechSynthesis.getVoices();
-        if (Array.isArray(list) && list.length) voices = list;
-      }
-      if (supported) { refreshVoices(); window.speechSynthesis.onvoiceschanged = refreshVoices; }
-
-      function clean(text) {
-        return String(text || "").replace(/```[\s\S]*?```/g, " Code screen par hai. ").replace(/`([^`\n]+)`/g, "$1").replace(/[*_#~>|+-]/g, " ").replace(/\s+/g, " ").trim();
-      }
-
-      function chunk(text, maxLen = 200) {
-        const parts = text.match(/[^.!?।]+[.!?।]*\s*/g) || [text];
-        const out = [];
-        let buf = "";
-        for (const raw of parts) {
-          const p = raw.trim();
-          if (!p) continue;
-          if ((buf + " " + p).trim().length <= maxLen) buf = (buf + " " + p).trim();
-          else { if (buf) out.push(buf); buf = p; }
-        }
-        if (buf) out.push(buf);
-        return out;
-      }
-
-      function pickVoice(langCode) {
-        refreshVoices();
-        if (!voices.length) return null;
-        const targets = langCode === "en" ? ["en-IN", "en-GB", "en-US", "en", "hi-IN"] : ["hi-IN", "hi", "en-IN", "en-US"];
-        for (const l of targets) {
-          const v = voices.find((x) => x.lang && x.lang.toLowerCase() === l.toLowerCase());
-          if (v) return v;
-        }
-        return voices[0];
-      }
-
-      function resetBtn() {
-        if (activeBtn) { activeBtn.classList.remove("speaking"); activeBtn.textContent = "🔊 Suno"; activeBtn = null; }
-      }
-
-      function stop() {
-        token += 1;
-        queue = [];
-        isSpeakingNow = false;
-        resetBtn();
-        if (supported) { try { window.speechSynthesis.cancel(); } catch (_) {} }
-        updateVisualState();
-      }
-
-      function step(cur) {
-        if (cur !== token) return;
-        if (!queue.length) {
-          isSpeakingNow = false;
-          resetBtn();
-          updateVisualState();
-          if (liveConversationMode && !busy) startRecognitionSafe();
-          return;
-        }
-        const part = queue.shift();
-        const u = new SpeechSynthesisUtterance(part);
-        const l = langModeSelect.value === "auto" ? (/[\u0900-\u097F]/.test(part) ? "hi" : currentLang) : langModeSelect.value;
-        const v = pickVoice(l);
-        if (v) { u.voice = v; u.lang = v.lang; }
-        else u.lang = l === "en" ? "en-IN" : "hi-IN";
-        u.rate = currentProfile.rate;
-        u.pitch = currentProfile.pitch;
-        u.onend = () => { if (cur === token) setTimeout(() => step(cur), 20); };
-        u.onerror = (e) => {
-          if (cur !== token) return;
-          if (e.error === "interrupted" || e.error === "canceled") { stop(); return; }
-          setTimeout(() => step(cur), 25);
+    function renderDrawer() {
+      const q = searchQuery;
+      if (activeTab === "history") {
+        const list = Object.values(sessions).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).filter(s=>!q||(s.title||"").toLowerCase().includes(q));
+        drawerBody.innerHTML = `
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn-sm" style="flex:1" id="dNewSess">+ New Chat</button>
+            <button type="button" class="btn-sm" style="flex:1" id="dClearSess">🗑 Clear</button>
+          </div>
+          ${list.map(s=>`<button type="button" class="btn-sm" style="text-align:left;${s.id===activeSessionId?'border-color:var(--cyan-bright)':''}" data-sid="${s.id}">${esc(s.title||s.id)}</button>`).join("")}
+        `;
+        document.getElementById("dNewSess").onclick = () => { const s=createSession(); sessions[s.id]=s; activeSessionId=s.id; saveJson(SESS_KEY,sessions); localStorage.setItem(ACTIVE_KEY,activeSessionId); renderActiveSession(); renderDrawer(); };
+        document.getElementById("dClearSess").onclick = async () => { await sendPrompt("/clear", true); const s=createSession(); sessions[activeSessionId]=s; saveJson(SESS_KEY,sessions); renderActiveSession(); renderDrawer(); };
+        drawerBody.querySelectorAll("[data-sid]").forEach(b=>b.onclick=()=>{ activeSessionId=b.getAttribute("data-sid"); localStorage.setItem(ACTIVE_KEY,activeSessionId); renderActiveSession(); drawerBackdrop.classList.remove("open"); });
+      } else if (activeTab === "library") {
+        const items = library.filter(x=>!q||(x.name||"").toLowerCase().includes(q));
+        drawerBody.innerHTML = items.length ? items.map(x=>`<div class="card"><strong>${esc(x.name)}</strong><span style="color:var(--sub)">${esc(x.type||"file")} • ${Math.round((x.size||0)/1024)} KB</span></div>`).join("") : `<div class="card">Koi file library mein nahi hai. + se attach karein.</div>`;
+      } else if (activeTab === "image") {
+        drawerBody.innerHTML = `
+          <div class="card">
+            <input id="imgPrompt" class="drawer-search" placeholder="Image idea likhein..." />
+            <button type="button" class="btn-sm" id="genImgPromptBtn">Ask NOVA for Image Prompt &amp; Concept</button>
+          </div>
+        `;
+        document.getElementById("genImgPromptBtn").onclick = () => { const p=document.getElementById("imgPrompt").value.trim(); if(!p)return; drawerBackdrop.classList.remove("open"); sendPrompt(`Create a detailed image generation prompt and visual concept for: ${p}`); };
+      } else if (activeTab === "scheduled") {
+        drawerBody.innerHTML = `
+          <div class="card">
+            <input id="schedTask" class="drawer-search" placeholder="Reminder / task..." />
+            <button type="button" class="btn-sm" id="addSchedBtn">+ Add Schedule</button>
+          </div>
+          ${scheduled.filter(x=>!q||x.toLowerCase().includes(q)).map((x,i)=>`<div class="card" style="flex-direction:row;justify-content:space-between;"><span>${esc(x)}</span><button type="button" class="btn-sm" data-sdel="${i}">✕</button></div>`).join("")}
+        `;
+        document.getElementById("addSchedBtn").onclick = () => { const v=document.getElementById("schedTask").value.trim(); if(!v)return; scheduled.unshift(v); saveJson(SCHED_KEY,scheduled); renderDrawer(); };
+        drawerBody.querySelectorAll("[data-sdel]").forEach(b=>b.onclick=()=>{ scheduled.splice(Number(b.getAttribute("data-sdel")),1); saveJson(SCHED_KEY,scheduled); renderDrawer(); });
+      } else if (activeTab === "students") {
+        drawerBody.innerHTML = `
+          <div class="card">
+            <input id="studyTopic" class="drawer-search" placeholder="Topic ya chapter..." />
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn-sm" style="flex:1" id="studySumBtn">Summary</button>
+              <button type="button" class="btn-sm" style="flex:1" id="studyQuizBtn">Quiz</button>
+            </div>
+          </div>
+        `;
+        document.getElementById("studySumBtn").onclick = () => { const t=document.getElementById("studyTopic").value.trim(); if(!t)return; drawerBackdrop.classList.remove("open"); sendPrompt(`Student notes: concise summary of ${t}`); };
+        document.getElementById("studyQuizBtn").onclick = () => { const t=document.getElementById("studyTopic").value.trim(); if(!t)return; drawerBackdrop.classList.remove("open"); sendPrompt(`Create 3 practice questions for students on ${t}`); };
+      } else if (activeTab === "notebook") {
+        drawerBody.innerHTML = `
+          <div class="card">
+            <div style="display:flex;gap:6px;">
+              <input id="memInput" class="drawer-search" placeholder="Notebook / memory note..." />
+              <button type="button" class="btn-sm" id="saveMemBtn">Save</button>
+            </div>
+          </div>
+          ${memories.filter(m=>!q||m.toLowerCase().includes(q)).map((m,i)=>`<div class="card" style="flex-direction:row;justify-content:space-between;"><span>${esc(m)}</span><button type="button" class="btn-sm" data-mdel="${i}">✕</button></div>`).join("")}
+        `;
+        document.getElementById("saveMemBtn").onclick = () => {
+          const v=document.getElementById("memInput").value.trim(); if(!v)return;
+          memories.unshift(v); memories=memories.slice(0,30); saveJson(MEM_KEY,memories);
+          fetch("/api/memory",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session_id:activeSessionId,memories})}).catch(()=>{});
+          renderDrawer();
         };
-        try { window.speechSynthesis.resume(); window.speechSynthesis.speak(u); } catch (_) { setTimeout(() => step(cur), 25); }
+        drawerBody.querySelectorAll("[data-mdel]").forEach(b=>b.onclick=()=>{ memories.splice(Number(b.getAttribute("data-mdel")),1); saveJson(MEM_KEY,memories); renderDrawer(); });
+      } else {
+        drawerBody.innerHTML = ["YouTube","Instagram","Facebook"].map(p=>`
+          <div class="card" style="flex-direction:row;justify-content:space-between;align-items:center;">
+            <strong>${p} (${socialStatus[p]?"Linked":"Off"})</strong>
+            <div style="display:flex;gap:5px;">
+              <button type="button" class="btn-sm" data-link="${p}">${socialStatus[p]?"Unlink":"Link"}</button>
+              <button type="button" class="btn-sm" data-cmd="${p}">AI Cmd</button>
+            </div>
+          </div>
+        `).join("");
+        drawerBody.querySelectorAll("[data-link]").forEach(b=>b.onclick=async()=>{
+          const p=b.getAttribute("data-link"); const next=!socialStatus[p]; socialStatus[p]=next;
+          await fetch("/api/social/connect",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({platform:p,linked:next})}).catch(()=>{});
+          renderDrawer();
+        });
+        drawerBody.querySelectorAll("[data-cmd]").forEach(b=>{ b.onclick=()=>{ const p=b.getAttribute("data-cmd"); drawerBackdrop.classList.remove("open"); sendPrompt(`${p} ke liye 3 fast hooks aur 1 caption do.`); }; });
       }
+    }
 
-      function speak(raw, btnEl = null, opts = {}) {
-        if (!supported) return false;
-        const same = isSpeakingNow && activeBtn && btnEl && activeBtn === btnEl;
-        stop();
-        if (same) return false;
-        const cleaned = clean(raw);
-        if (!cleaned) return false;
-        const chunks = chunk(cleaned);
-        if (!chunks.length) return false;
-        currentLang = opts.lang || detectLanguage(cleaned);
-        currentProfile = emotionProfile(opts.emotion || detectEmotion(cleaned));
-        token += 1;
-        const cur = token;
-        queue = chunks;
-        isSpeakingNow = true;
-        if (btnEl) { activeBtn = btnEl; activeBtn.classList.add("speaking"); activeBtn.textContent = "⏹ Roko"; }
-        updateVisualState(`${currentLang.toUpperCase()} • ${currentProfile.label}`);
-        step(cur);
-        return true;
+    /* + File Upload */
+    plusUploadBtn.onclick = () => fileUploadInput.click();
+    fileUploadInput.onchange = async () => {
+      const files = Array.from(fileUploadInput.files || []);
+      if (!files.length) return;
+      for (const f of files) {
+        pendingFiles.push(f);
+        library.unshift({ name: f.name, size: f.size, type: f.type || "file", at: Date.now() });
+        const fd = new FormData(); fd.append("file", f); fd.append("session_id", activeSessionId);
+        fetch("/api/upload", { method: "POST", body: fd }).catch(() => {});
       }
+      library = library.slice(0, 40);
+      saveJson(LIB_KEY, library);
+      renderAttachments();
+      fileUploadInput.value = "";
+    };
+    function renderAttachments() {
+      attachmentsStrip.innerHTML = pendingFiles.map((f,i)=>`<span class="att-chip">📎 ${esc(f.name)}<button type="button" data-rm="${i}">✕</button></span>`).join("");
+      attachmentsStrip.querySelectorAll("[data-rm]").forEach(b=>{ b.onclick=()=>{ pendingFiles.splice(Number(b.getAttribute("data-rm")),1); renderAttachments(); }; });
+    }
 
-      return { speak, stop, refreshVoices };
+    /* Particle Bust & Waveform */
+    const particles = [];
+    for (let i = 0, tries = 0; i < 1100 && tries < 24000; tries++) {
+      const nx = Math.random()*2-1, ny = Math.random()*2-1;
+      const inHead = (nx/0.23)**2 + ((ny+0.42)/0.30)**2 <= 1;
+      const inNeck = Math.abs(nx)<=0.105 && ny>-0.16 && ny<=-0.01;
+      const hw = 0.20 + Math.sin(Math.min(1,Math.max(0,(ny+0.03)/0.75))*Math.PI*0.65)*0.56;
+      const inBody = ny>-0.03 && ny<=0.72 && Math.abs(nx)<=hw && ny>=-0.02+(Math.abs(nx)/Math.max(0.25,hw))**2.4*0.16;
+      if (inHead || inNeck || inBody) { particles.push({nx,ny,phase:Math.random()*6.28,speed:0.8+Math.random()*1.3,size:1+Math.random()*0.6,alpha:0.28+Math.random()*0.7}); i++; }
+    }
+    function drawScene(t) {
+      const cx=jCanvas.width/2, cy=jCanvas.height*0.48, floatY=Math.sin(t*1.7)*5, boost=(isSpeakingNow||isListening||busy)?1.5:1;
+      jCtx.clearRect(0,0,jCanvas.width,jCanvas.height);
+      jCtx.strokeStyle="rgba(56,189,248,0.28)"; jCtx.beginPath(); jCtx.arc(cx,cy+floatY*0.4,94,0,Math.PI*2); jCtx.stroke();
+      for (const p of particles) {
+        const sh=0.55+0.45*Math.sin(t*p.speed*boost+p.phase);
+        jCtx.fillStyle=`rgba(125,211,252,${(p.alpha*sh).toFixed(3)})`;
+        jCtx.beginPath(); jCtx.arc(cx+p.nx*106+Math.sin(t*2+p.phase),cy+5+p.ny*100+floatY+Math.cos(t*1.8+p.phase),p.size,0,Math.PI*2); jCtx.fill();
+      }
+      wCtx.clearRect(0,0,wCanvas.width,wCanvas.height);
+      const bars=32, gap=wCanvas.width/bars, mid=wCanvas.height/2, amp=isSpeakingNow?12:isListening?10:3;
+      for (let i=0;i<bars;i++) {
+        const env=Math.sin((i/(bars-1))*Math.PI), bh=Math.max(3,amp*env*(0.3+0.7*Math.abs(Math.sin(t*(isSpeakingNow?11:4.5)+i*0.4))));
+        wCtx.fillStyle=isSpeakingNow?"rgba(125,211,252,0.92)":"rgba(56,189,248,0.52)";
+        wCtx.beginPath(); wCtx.roundRect(i*gap+gap*0.25,mid-bh,Math.max(2,gap*0.45),bh*2,2); wCtx.fill();
+      }
+      requestAnimationFrame(ms=>drawScene(ms/1000));
+    }
+    requestAnimationFrame(ms=>drawScene(ms/1000));
+
+    /* Live Voice-to-Speech */
+    function detectLang(text) {
+      if (langModeSelect.value !== "auto") return langModeSelect.value;
+      if (/[\u0900-\u097F]/.test(text)) return "hi";
+      if (/\b(kya|hai|hain|karo|batao|nahi|haan|kaise|mera|tum|aap|main|mein|nova)\b/i.test(text)) return "hi";
+      return /[a-zA-Z]/.test(text) ? "en" : lastUserLang;
+    }
+    function emotionCfg(text) {
+      const e = emotionSelect.value === "auto"
+        ? (/[!⚡🔥]/.test(text) ? "energetic" : /(calm|relax|dhire)/i.test(text) ? "calm" : /(error|risk|alert)/i.test(text) ? "serious" : "warm")
+        : emotionSelect.value;
+      return e==="energetic"?{rate:1.12,pitch:1.14,label:"⚡ Energetic"}:e==="calm"?{rate:0.9,pitch:0.94,label:"🌊 Calm"}:e==="serious"?{rate:0.97,pitch:0.88,label:"🎯 Serious"}:{rate:1,pitch:1.05,label:"💛 Warm"};
+    }
+    function updateState(extra="") {
+      brainLogo.classList.toggle("active",isSpeakingNow||isListening||busy);
+      liveMicBtn.classList.toggle("live-on",liveMode||isListening);
+      liveMicLabel.textContent=liveMode?"Live ON":"Live Mic";
+      novaState.textContent = isSpeakingNow ? `• Speaking${extra?` (${extra})`:""}` : isListening ? "• Listening Live" : busy ? "• Thinking" : liveMode ? "• Live Standby" : "• Ready";
+    }
+
+    const NovaSpeech = (() => {
+      const ok = typeof window !== "undefined" && "speechSynthesis" in window;
+      let q = [], activeBtn = null, tok = 0, lang = "hi", cfg = emotionCfg("");
+      function stop() { tok++; q=[]; isSpeakingNow=false; if(activeBtn){activeBtn.classList.remove("speaking");activeBtn.textContent="🔊 Suno";activeBtn=null;} if(ok){try{window.speechSynthesis.cancel();}catch{}} updateState(); }
+      function step(cur) {
+        if (cur!==tok) return;
+        if (!q.length) { isSpeakingNow=false; if(activeBtn){activeBtn.classList.remove("speaking");activeBtn.textContent="🔊 Suno";activeBtn=null;} updateState(); if(liveMode&&!busy)startRec(); return; }
+        const chunk=q.shift(), u=new SpeechSynthesisUtterance(chunk);
+        const l = langModeSelect.value==="auto"?(/[\u0900-\u097F]/.test(chunk)?"hi":lang):langModeSelect.value;
+        const voices=ok?window.speechSynthesis.getVoices():[];
+        const v=voices.find(x=>x.lang&&x.lang.toLowerCase().startsWith(l));
+        if(v){u.voice=v;u.lang=v.lang;}else u.lang=l==="en"?"en-IN":"hi-IN";
+        u.rate=cfg.rate; u.pitch=cfg.pitch;
+        u.onend=()=>{if(cur===tok)setTimeout(()=>step(cur),20);};
+        u.onerror=(e)=>{if(cur!==tok)return;if(e.error==="interrupted"||e.error==="canceled"){stop();return;}setTimeout(()=>step(cur),25);};
+        try{window.speechSynthesis.resume();window.speechSynthesis.speak(u);}catch{setTimeout(()=>step(cur),25);}
+      }
+      function speak(raw, btn=null, l="hi") {
+        if(!ok)return; const same=isSpeakingNow&&activeBtn&&btn&&activeBtn===btn; stop(); if(same)return;
+        const clean=String(raw||"").replace(/```[\s\S]*?```/g," code ").replace(/[*_#~`>-]/g," ").trim();
+        if(!clean)return; lang=l; cfg=emotionCfg(clean); q=clean.match(/[^.!?।]+[.!?।]*\s*/g)||[clean]; tok++; const cur=tok; isSpeakingNow=true;
+        if(btn){activeBtn=btn;activeBtn.classList.add("speaking");activeBtn.textContent="⏹ Roko";}
+        updateState(`${lang.toUpperCase()} • ${cfg.label}`); step(cur);
+      }
+      return { speak, stop };
     })();
 
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    function startRecognitionSafe() {
-      if (!SpeechRec || isListening || busy) return;
+    function startRec() {
+      if (!SpeechRec||isListening||busy) return;
       if (!recognition) {
-        recognition = new SpeechRec();
-        recognition.interimResults = true;
-        recognition.onstart = () => {
-          isListening = true;
-          updateVisualState();
-        };
-        recognition.onresult = (e) => {
-          // Barge-in: stop NOVA speaking as soon as user starts speaking
-          if (isSpeakingNow) NovaSpeech.stop();
-          let t = "";
-          for (let i = e.resultIndex; i < e.results.length; i++) t += e.results[i][0].transcript;
-          chatInput.value = t;
-          autoSize();
-        };
-        recognition.onerror = () => {
-          isListening = false;
-          updateVisualState();
-        };
-        recognition.onend = () => {
-          isListening = false;
-          const spoken = chatInput.value.trim();
-          updateVisualState();
-          if (spoken) {
-            chatInput.value = "";
-            autoSize();
-            sendPrompt(spoken);
-          } else if (liveConversationMode && !busy && !isSpeakingNow) {
-            setTimeout(() => startRecognitionSafe(), 250);
-          }
-        };
+        recognition=new SpeechRec(); recognition.interimResults=true;
+        recognition.onstart=()=>{isListening=true;updateState();};
+        recognition.onresult=(e)=>{if(isSpeakingNow)NovaSpeech.stop(); let t=""; for(let i=e.resultIndex;i<e.results.length;i++)t+=e.results[i][0].transcript; chatInput.value=t; autoSize();};
+        recognition.onerror=()=>{isListening=false;updateState();};
+        recognition.onend=()=>{isListening=false;const s=chatInput.value.trim();updateState();if(s){chatInput.value="";autoSize();sendPrompt(s);}else if(liveMode&&!busy&&!isSpeakingNow)setTimeout(startRec,250);};
       }
-      recognition.lang = langModeSelect.value === "en" ? "en-IN" : "hi-IN";
-      try { recognition.start(); } catch (_) {}
+      recognition.lang = langModeSelect.value==="en"?"en-IN":"hi-IN";
+      try{recognition.start();}catch{}
     }
+    liveMicBtn.onclick=()=>{ if(!SpeechRec)return; liveMode=!liveMode; if(liveMode){NovaSpeech.stop();startRec();}else{try{recognition?.stop();}catch{}isListening=false;} updateState(); };
+    stopVoiceBtn.onclick=()=>{ liveMode=false; try{recognition?.stop();}catch{} isListening=false; NovaSpeech.stop(); updateState(); };
 
-    liveMicBtn.addEventListener("click", () => {
-      if (!SpeechRec) {
-        appendBubble("bot", "Is browser mein speech recognition available nahi hai. Chrome/Edge use karein.", false, lastUserLang, nowStr(), false);
-        return;
-      }
-      liveConversationMode = !liveConversationMode;
-      if (liveConversationMode) {
-        NovaSpeech.stop();
-        startRecognitionSafe();
-      } else {
-        try { recognition?.stop(); } catch (_) {}
-        isListening = false;
-      }
-      updateVisualState();
-    });
-
-    stopVoiceBtn.addEventListener("click", () => {
-      liveConversationMode = false;
-      try { recognition?.stop(); } catch (_) {}
-      isListening = false;
-      NovaSpeech.stop();
-      updateVisualState();
-    });
-
-    /* Bubbles & Fast Streaming */
-    function nowStr() { return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
-    function esc(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
-
+    /* Chat & Streaming */
     function formatMd(raw) {
-      const parts = String(raw || "").split("```");
-      let html = "";
-      for (let i = 0; i < parts.length; i++) {
-        if (i % 2 === 1) {
-          const lines = parts[i].split("\n");
-          const first = (lines[0] || "").trim();
-          const hasLang = /^[a-zA-Z0-9_-]{1,20}$/.test(first);
-          const lang = hasLang ? first : "code";
-          const code = (hasLang ? lines.slice(1).join("\n") : parts[i]).replace(/^\n+|\n+$/g, "");
-          html += `<div class="code-card"><div class="code-head"><span>${esc(lang)}</span><button type="button" class="copy-code" data-code="${encodeURIComponent(code)}">Copy</button></div><pre><code>${esc(code)}</code></pre></div>`;
-        } else if (parts[i].trim()) {
-          for (const p of parts[i].split(/\n{2,}/)) {
-            html += `<p>${esc(p.trim()).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br>")}</p>`;
-          }
-        }
+      return String(raw||"").split("```").map((part,i)=>{
+        if(i%2===1){const lines=part.split("\n");const lang=(lines[0]||"").trim()||"code";const code=lines.slice(1).join("\n");return `<div class="code-card"><div class="code-head"><span>${esc(lang)}</span><button type="button" class="copy-code" data-code="${encodeURIComponent(code)}">Copy</button></div><pre><code>${esc(code)}</code></pre></div>`;}
+        return part.trim()?part.split(/\n{2,}/).map(p=>`<p>${esc(p.trim()).replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\n/g,"<br>")}</p>`).join(""):""
+      }).join("")||`<p>${esc(raw)}</p>`;
+    }
+    function appendBubble(role,text,pending=false,lang="hi",time=nowStr(),persist=false){
+      const row=document.createElement("div"); row.className=`row ${role}`;
+      const wrap=document.createElement("div"); wrap.className="b-wrap";
+      const bubble=document.createElement("div"); bubble.className="bubble";
+      if(pending)bubble.textContent="..."; else if(role==="user")bubble.textContent=text; else bubble.innerHTML=formatMd(text);
+      const meta=document.createElement("div"); meta.className="b-meta"; meta.innerHTML=`<span>${time}</span>`;
+      let btn=null;
+      if(role==="bot"&&!pending){btn=document.createElement("button");btn.type="button";btn.className="play-line";btn.textContent="🔊 Suno";btn.onclick=()=>NovaSpeech.speak(bubble.innerText,btn,lang);meta.appendChild(btn);}
+      wrap.append(bubble,meta); row.append(wrap); bubblesFeed.append(row); bubblesFeed.scrollTop=bubblesFeed.scrollHeight;
+      if(persist&&!pending&&sessions[activeSessionId]){
+        sessions[activeSessionId].messages.push({role,text,time,lang});
+        if(role==="user"&&sessions[activeSessionId].title==="NOVA Chat")sessions[activeSessionId].title=text.slice(0,26);
+        sessions[activeSessionId].updatedAt=Date.now(); saveJson(SESS_KEY,sessions);
       }
-      return html || `<p>${esc(raw)}</p>`;
+      return {bubble,meta,btn};
+    }
+    function renderActiveSession(){ bubblesFeed.innerHTML=""; (sessions[activeSessionId]?.messages||[]).forEach(m=>appendBubble(m.role,m.text,false,m.lang,m.time,false)); }
+    function autoSize(){ chatInput.style.height="auto"; chatInput.style.height=Math.min(chatInput.scrollHeight,130)+"px"; }
+
+    async function sendPrompt(text,silent=false){
+      if(!text||busy)return; NovaSpeech.stop();
+      const lang=detectLang(text); lastUserLang=lang;
+      const fileNames=pendingFiles.map(f=>f.name);
+      const displayUser=fileNames.length?`${text}\n[Files: ${fileNames.join(", ")}]`:text;
+      busy=true; sendAction.disabled=true; updateState();
+      if(!silent)appendBubble("user",displayUser,false,lang,nowStr(),true);
+      const bot=appendBubble("bot","",true,lang,nowStr(),false);
+      pendingFiles=[]; renderAttachments();
+      const memTag=memories.length?`[Memory: ${memories.slice(0,8).join(" | ")}] `:"";
+      const fileTag=fileNames.length?`[Attached Files: ${fileNames.join(", ")}] `:"";
+      try{
+        const res=await fetch("/api/chat/stream",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:silent?text:`${memTag}${fileTag}${text}`,session_id:activeSessionId,lang,memories})});
+        const reader=res.body.getReader(), dec=new TextDecoder(); let full="";
+        while(true){const{value,done}=await reader.read();if(done)break;full+=dec.decode(value,{stream:true});bot.bubble.textContent=full;bubblesFeed.scrollTop=bubblesFeed.scrollHeight;}
+        bot.bubble.innerHTML=formatMd(full);
+        const btn=document.createElement("button"); btn.type="button"; btn.className="play-line"; btn.textContent="🔊 Suno"; btn.onclick=()=>NovaSpeech.speak(full,btn,lang); bot.meta.appendChild(btn);
+        if(!silent&&full.trim()&&sessions[activeSessionId]){sessions[activeSessionId].messages.push({role:"bot",text:full,time:nowStr(),lang});sessions[activeSessionId].updatedAt=Date.now();saveJson(SESS_KEY,sessions);}
+        if(autoVoice&&!silent&&full.trim())NovaSpeech.speak(full,btn,lang); else if(liveMode)startRec();
+      }catch(err){bot.bubble.innerHTML=formatMd(`**Error:** ${err.message}`);}
+      finally{busy=false;sendAction.disabled=false;updateState();}
     }
 
-    function addPlayBtn(metaEl, textGetter, langHint = null) {
-      if (metaEl.querySelector(".play-line")) return null;
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "play-line";
-      btn.textContent = "🔊 Suno";
-      btn.addEventListener("click", () => {
-        const txt = textGetter();
-        NovaSpeech.speak(txt, btn, { lang: langHint || detectLanguage(txt), emotion: detectEmotion(txt) });
-      });
-      metaEl.appendChild(btn);
-      return btn;
-    }
+    autoVoiceBtn.onclick=()=>{autoVoice=!autoVoice;autoVoiceBtn.classList.toggle("active",autoVoice);autoVoiceBtn.textContent=autoVoice?"🔊 Voice: ON":"🔊 Voice: OFF";if(!autoVoice)NovaSpeech.stop();};
+    bubblesFeed.onclick=async(e)=>{const b=e.target.closest(".copy-code");if(!b)return;try{await navigator.clipboard.writeText(decodeURIComponent(b.getAttribute("data-code")||""));b.textContent="Copied!";setTimeout(()=>b.textContent="Copy",1000);}catch{}};
+    composerForm.onsubmit=async(e)=>{e.preventDefault();const t=chatInput.value.trim();if(!t)return;chatInput.value="";autoSize();await sendPrompt(t);};
+    chatInput.oninput=autoSize;
+    chatInput.onkeydown=(e)=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();composerForm.requestSubmit();}};
+    setInterval(()=>{secondsElapsed++;callTimer.textContent=`${String(Math.floor(secondsElapsed/60)).padStart(2,"0")}:${String(secondsElapsed%60).padStart(2,"0")}`;},1000);
 
-    function appendBubble(role, text, pending = false, langHint = null, timeLabel = null, persist = false) {
-      const row = document.createElement("div");
-      row.className = `row ${role}`;
-      const wrap = document.createElement("div");
-      wrap.className = "b-wrap";
-      const bubble = document.createElement("div");
-      bubble.className = "bubble";
-      if (pending) bubble.textContent = "...";
-      else if (role === "user") bubble.textContent = text;
-      else bubble.innerHTML = formatMd(text);
-
-      const meta = document.createElement("div");
-      meta.className = "b-meta";
-      meta.innerHTML = `<span>${timeLabel || nowStr()}</span>`;
-      if (role === "bot" && !pending) addPlayBtn(meta, () => bubble.innerText, langHint);
-
-      wrap.appendChild(bubble);
-      wrap.appendChild(meta);
-      row.appendChild(wrap);
-      bubblesFeed.appendChild(row);
-      bubblesFeed.scrollTop = bubblesFeed.scrollHeight;
-
-      if (persist && !pending && sessions[activeSessionId]) {
-        sessions[activeSessionId].messages.push({ role, text, time: timeLabel || nowStr(), lang: langHint || detectLanguage(text) });
-        if (role === "user" && sessions[activeSessionId].title === "NOVA Session") {
-          sessions[activeSessionId].title = text.slice(0, 26) + (text.length > 26 ? "…" : "");
-        }
-        sessions[activeSessionId].updatedAt = Date.now();
-        saveSessions();
-        renderHistoryList();
-      }
-      return { row, bubble, meta };
-    }
-
-    function renderActiveSession() {
-      bubblesFeed.innerHTML = "";
-      const s = sessions[activeSessionId];
-      if (!s) return;
-      s.messages.forEach((m) => appendBubble(m.role, m.text, false, m.lang, m.time, false));
-      renderHistoryList();
-    }
-
-    function autoSize() {
-      chatInput.style.height = "auto";
-      chatInput.style.height = Math.min(chatInput.scrollHeight, 130) + "px";
-    }
-
-    async function sendPrompt(text, silent = false) {
-      if (!text || busy) return;
-      NovaSpeech.stop();
-      NovaSpeech.refreshVoices();
-
-      const lang = detectLanguage(text);
-      lastUserLang = lang;
-      const emo = detectEmotion(text);
-
-      busy = true;
-      sendAction.disabled = true;
-      updateVisualState();
-
-      if (!silent) appendBubble("user", text, false, lang, nowStr(), true);
-      const bot = appendBubble("bot", "", true, lang, nowStr(), false);
-
-      const memTag = memories.length ? `[Memory: ${memories.slice(0, 8).join(" | ")}] ` : "";
-      const promptMsg = silent ? text : `${memTag}${text}`;
-
-      try {
-        const res = await fetch("/api/chat/stream", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: promptMsg, session_id: activeSessionId, lang, emotion: emo, memories })
-        });
-
-        if (!res.ok) {
-          bot.bubble.innerHTML = formatMd(`**Error (${res.status}):** ${await res.text()}`);
-          return;
-        }
-
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let full = "";
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          full += decoder.decode(value, { stream: true });
-          bot.bubble.textContent = full;
-          bubblesFeed.scrollTop = bubblesFeed.scrollHeight;
-        }
-
-        bot.bubble.innerHTML = formatMd(full);
-        const btn = addPlayBtn(bot.meta, () => full, lang);
-        if (!silent && full.trim() && sessions[activeSessionId]) {
-          sessions[activeSessionId].messages.push({ role: "bot", text: full, time: nowStr(), lang });
-          sessions[activeSessionId].updatedAt = Date.now();
-          saveSessions();
-          renderHistoryList();
-        }
-        if (autoVoice && !silent && full.trim()) {
-          NovaSpeech.speak(full, btn, { lang, emotion: emo });
-        } else if (liveConversationMode) {
-          startRecognitionSafe();
-        }
-      } catch (err) {
-        bot.bubble.innerHTML = formatMd(`**Network Error:** ${err.message}`);
-      } finally {
-        busy = false;
-        sendAction.disabled = false;
-        updateVisualState();
-        bubblesFeed.scrollTop = bubblesFeed.scrollHeight;
-      }
-    }
-
-    autoVoiceBtn.addEventListener("click", () => {
-      autoVoice = !autoVoice;
-      autoVoiceBtn.classList.toggle("active", autoVoice);
-      autoVoiceBtn.textContent = autoVoice ? "🔊 Voice: ON" : "🔊 Voice: OFF";
-      if (!autoVoice) NovaSpeech.stop();
-    });
-
-    newSessionBtn.addEventListener("click", () => {
-      if (busy) return;
-      NovaSpeech.stop();
-      const s = newSessionObj();
-      sessions[s.id] = s;
-      activeSessionId = s.id;
-      saveSessions();
-      renderActiveSession();
-      drawerBackdrop.classList.remove("open");
-    });
-
-    clearChatBtn.addEventListener("click", async () => {
-      if (busy) return;
-      NovaSpeech.stop();
-      await sendPrompt("/clear", true);
-      const s = newSessionObj();
-      sessions[activeSessionId] = s;
-      saveSessions();
-      renderActiveSession();
-      drawerBackdrop.classList.remove("open");
-    });
-
-    document.querySelectorAll(".connect-btn").forEach((b) => {
-      b.addEventListener("click", () => {
-        const p = b.getAttribute("data-platform");
-        const badge = document.getElementById(`badge-${p}`);
-        const linked = badge.textContent !== "Linked";
-        badge.textContent = linked ? "Linked" : "Off";
-        b.textContent = linked ? "Unlink" : "Link";
-      });
-    });
-
-    document.querySelectorAll(".cmd-btn").forEach((b) => {
-      b.addEventListener("click", () => {
-        const p = b.getAttribute("data-platform");
-        drawerBackdrop.classList.remove("open");
-        sendPrompt(`${p} ke liye 3 fast content ideas aur 1 caption do.`);
-      });
-    });
-
-    document.querySelectorAll(".prompt-chip").forEach((c) => {
-      c.addEventListener("click", () => {
-        drawerBackdrop.classList.remove("open");
-        sendPrompt(c.getAttribute("data-prompt"));
-      });
-    });
-
-    bubblesFeed.addEventListener("click", async (e) => {
-      const btn = e.target.closest(".copy-code");
-      if (!btn) return;
-      try {
-        await navigator.clipboard.writeText(decodeURIComponent(btn.getAttribute("data-code") || ""));
-        btn.textContent = "Copied!";
-        setTimeout(() => (btn.textContent = "Copy"), 1100);
-      } catch {}
-    });
-
-    composerForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const t = chatInput.value.trim();
-      if (!t) return;
-      chatInput.value = "";
-      autoSize();
-      await sendPrompt(t);
-    });
-
-    chatInput.addEventListener("input", autoSize);
-    chatInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        composerForm.requestSubmit();
-      }
-    });
-
-    renderActiveSession();
-    renderMemories();
-    updateVisualState();
+    renderActiveSession(); updateState();
   </script>
 </body>
 </html>
